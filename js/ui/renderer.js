@@ -1,0 +1,890 @@
+/**
+ * UI 渲染器
+ * 
+ * 负责所有 DOM 操作，将游戏状态渲染为可视化界面。
+ * 不包含业务逻辑，只做展示。
+ */
+
+const UI = {
+    // ========== 屏幕切换 ==========
+
+    /** 渲染当前屏幕 */
+    render() {
+        const app = document.getElementById('app');
+        app.innerHTML = '';
+
+        switch (GameState.currentScreen) {
+            case 'login':
+                this._renderLogin(app);
+                break;
+            case 'hero_select':
+                this._renderHeroSelect(app);
+                break;
+            case 'deck_build':
+                this._renderDeckBuild(app);
+                break;
+            case 'battle':
+                this._renderBattle(app);
+                break;
+            case 'upgrade_card':
+                this._renderUpgradeCard(app);
+                break;
+            case 'deck_rebuild':
+                this._renderDeckRebuild(app);
+                break;
+            case 'defeat':
+                this._renderDefeat(app);
+                break;
+            case 'game_complete':
+                this._renderGameComplete(app);
+                break;
+        }
+    },
+
+    // ========== 登录界面 ==========
+
+    _renderLogin(app) {
+        app.innerHTML = `
+            <div class="login-screen">
+                <div class="game-title">
+                    <h1>⚔️ 猎魔者</h1>
+                    <p class="subtitle">Demon Hunter — 单机卡牌战斗</p>
+                </div>
+                <div class="login-card">
+                    <h2>👤 欢迎，猎魔者</h2>
+                    <p class="login-hint">请输入你的名字开始狩猎</p>
+                    <input type="text" class="login-input" id="login-username" 
+                           placeholder="输入用户名（最多12字）" maxlength="12" autofocus>
+                    <button class="btn-login" id="btn-login">⚔️ 进入游戏</button>
+                    <p class="login-skip" id="login-skip">跳过登录（不记录对战数据）</p>
+                </div>
+            </div>
+        `;
+
+        const doEnter = (username) => {
+            if (username && username.trim()) {
+                Storage.login(username.trim());
+            }
+            GameState.currentScreen = 'hero_select';
+            this.render();
+        };
+
+        document.getElementById('btn-login').addEventListener('click', () => {
+            const input = document.getElementById('login-username');
+            if (!input.value.trim()) {
+                input.style.borderColor = '#e74c3c';
+                input.placeholder = '请输入用户名！';
+                return;
+            }
+            doEnter(input.value);
+        });
+
+        document.getElementById('login-username').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                doEnter(e.target.value);
+            }
+        });
+
+        document.getElementById('login-skip').addEventListener('click', () => {
+            doEnter('');
+        });
+    },
+
+    // ========== 英雄选择界面 ==========
+
+    _renderHeroSelect(app) {
+        const heroes = HeroLibrary.getAll();
+        const username = Storage.getUsername();
+        const records = Storage.getBattleRecords();
+        const savedHeroId = Storage.getHeroId();
+        const savedRound = Storage.getRoundProgress();
+        const hasProgress = savedHeroId && savedRound && savedRound.order && savedRound.order.length > 0;
+
+        const historyHTML = records.length > 0 ? `
+            <div class="battle-history">
+                <h3>📊 最近对战记录</h3>
+                <div class="history-table">
+                    <div class="history-header">
+                        <span>英雄</span><span>魔兽</span><span>结果</span><span>回合</span><span>剩余HP</span><span>时间</span>
+                    </div>
+                    ${records.map(r => `
+                        <div class="history-row ${r.result}">
+                            <span>${r.heroIcon} ${r.heroName}</span>
+                            <span>${r.monsterIcon} ${r.monsterName}</span>
+                            <span class="result-badge ${r.result}">${r.result === 'win' ? '🏆 胜利' : '💀 失败'}</span>
+                            <span>${r.turns}回合</span>
+                            <span>❤️ ${r.hpRemaining}</span>
+                            <span class="history-time">${Storage.formatTime(r.timestamp)}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        ` : `
+            <div class="battle-history empty">
+                <p>📭 暂无对战记录，选择英雄开始你的狩猎吧！</p>
+            </div>
+        `;
+
+        app.innerHTML = `
+            <div class="hero-select-screen">
+                <div class="top-bar">
+                    <div class="user-info">
+                        👤 ${username || '游客'}
+                        ${username ? `<span class="level-badge">⭐ Lv.${GameState.level}</span>` : ''}
+                        ${username ? '<span class="btn-logout" id="btn-logout">退出</span>' : ''}
+                    </div>
+                </div>
+                <div class="game-title">
+                    <h1>⚔️ 猎魔者</h1>
+                    <p class="subtitle">Demon Hunter — 单机卡牌战斗</p>
+                </div>
+                <div class="main-actions">
+                    <button class="btn-action" id="btn-view-library">📚 牌库</button>
+                    <button class="btn-action" id="btn-view-deck">🃏 牌组</button>
+                    <button class="btn-action btn-reset-save" id="btn-reset-save">🔄 重置</button>
+                </div>
+                ${username ? this._renderProgressBar() : ''}
+                <div class="hero-cards">
+                    ${heroes.map(h => `
+                        <div class="hero-card" data-hero="${h.id}" style="border-color: ${h.color};">
+                            <div class="hero-icon">${h.icon}</div>
+                            <div class="hero-name" style="color: ${h.color};">${h.name}</div>
+                            <div class="hero-title">${h.title}</div>
+                            <div class="hero-desc">${h.description}</div>
+                            <div class="hero-stats">
+                                <span>❤️ HP: ${h.maxHp}</span>
+                            </div>
+                            <div class="hero-passive">
+                                <strong>被动：</strong>${h.passiveName}<br>
+                                <small>${h.passiveDesc}</small>
+                            </div>
+                            <div class="hero-skill">
+                                <strong>技能：</strong>${h.skillName}<br>
+                                <small>${h.skillDescription}</small>
+                            </div>
+                            ${h.id === savedHeroId && hasProgress
+                                ? `<button class="btn-select btn-continue" data-hero="${h.id}">▶ 继续冒险</button>`
+                                : `<button class="btn-select" data-hero="${h.id}">选择 ${h.name}</button>`
+                            }
+                        </div>
+                    `).join('')}
+                </div>
+                ${historyHTML}
+                <div class="game-rules">
+                    <h3>📜 游戏规则</h3>
+                    <p>每回合获得 ${GameState.baseEnergy} 点能量，抽 ${GameState.cardsPerTurn} 张牌。使用卡牌攻击、防御或获得增益。击败魔兽即可获胜！</p>
+                </div>
+            </div>
+        `;
+
+        // 绑定事件
+        app.querySelectorAll('.btn-select').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const heroId = e.target.dataset.hero;
+                const isContinue = e.target.classList.contains('btn-continue');
+                GameState.selectHero(heroId);
+                if (isContinue) {
+                    // 继续冒险：恢复英雄 HP，直接开始下一场战斗
+                    GameState.continueAdventure();
+                }
+                this.render();
+            });
+        });
+
+        const logoutBtn = document.getElementById('btn-logout');
+        if (logoutBtn) {
+            logoutBtn.addEventListener('click', () => {
+                Storage.logout();
+                GameState.init();
+                this.render();
+            });
+        }
+
+        // 牌库按钮
+        const libBtn = document.getElementById('btn-view-library');
+        if (libBtn) libBtn.addEventListener('click', () => this._showCardLibrary(app));
+
+        // 牌组按钮
+        const deckBtn = document.getElementById('btn-view-deck');
+        if (deckBtn) deckBtn.addEventListener('click', () => this._showCurrentDeck(app));
+
+        // 重置按钮
+        const resetBtn = document.getElementById('btn-reset-save');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                if (confirm('确定要重置所有存档数据吗？\n\n这将清除：等级、升级记录、对战记录。')) {
+                    Storage.resetProgress();
+                    GameState.init();
+                    this.render();
+                }
+            });
+        }
+    },
+
+    /** 进度条：当前等级 + 即将挑战的魔兽 */
+    _renderProgressBar() {
+        const round = Storage.getRoundProgress();
+        const hasProgress = round && round.order && round.order.length > 0 && round.index < round.order.length;
+
+        let progressHTML = '';
+        if (hasProgress) {
+            const nextMonsterId = round.order[round.index];
+            const nextMonster = MonsterLibrary.getMonster(nextMonsterId);
+            const defeated = round.defeated ? round.defeated.length : 0;
+            progressHTML = `
+                <div class="progress-detail">
+                    <span>⚔️ 进度：第 <strong>${round.index + 1}/${round.order.length}</strong> 只</span>
+                    <span class="progress-monster">🐺 即将挑战：${nextMonster.icon} ${nextMonster.name}</span>
+                </div>
+            `;
+        } else if (GameState.deck.length > 0) {
+            progressHTML = `<div class="progress-detail"><span>📭 本轮已完成，选择英雄开始新一轮</span></div>`;
+        }
+
+        return `
+            <div class="progress-bar">
+                <div class="progress-level">
+                    <span class="progress-label">🏰 等级</span>
+                    <span class="progress-value">Lv.${GameState.level} / 10</span>
+                </div>
+                ${progressHTML}
+            </div>
+        `;
+    },
+
+    /** 弹窗：查看牌库 */
+    _showCardLibrary(app) {
+        const allCards = CardLibrary.getAllCards();
+        const overlay = this._createOverlay(app);
+        overlay.innerHTML = `
+            <div class="modal-card">
+                <h2>📚 全部卡牌 (${allCards.length} 张)</h2>
+                <div class="modal-grid">${allCards.map(c => {
+                    const upgLv = GameState.cardUpgrades[c.id] || 0;
+                    const desc = CardLibrary.getUpgradedDescription(c, upgLv);
+                    return `
+                    <div class="modal-card-item" style="border-color: ${c.color};${upgLv > 0 ? ' box-shadow: 0 0 6px rgba(46,204,113,0.35);' : ''}">
+                        <div class="card-cost">⚡${c.cost}</div>
+                        <div class="card-name" style="color: ${c.color};">${c.name}</div>
+                        <div class="card-type">${this._typeLabel(c.type)}</div>
+                        <div class="card-desc"${upgLv > 0 ? ' style="color:#2ecc71;"' : ''}>${desc}</div>
+                        ${upgLv > 0 ? `<div class="upgrade-badge" style="position:static;display:inline-block;margin-top:4px;">+${upgLv}</div>` : ''}
+                        ${c.heroRestriction ? `<div class="card-hero-only">${c.heroRestriction === 'blood_hunter' ? '🩸血猎' : c.heroRestriction === 'shadow_blade' ? '🗡️影刃' : '✨圣光'}专属</div>` : ''}
+                    </div>
+                `; }).join('')}</div>
+                <button class="btn-home modal-close">关闭</button>
+            </div>
+        `;
+        overlay.querySelector('.modal-close').addEventListener('click', () => overlay.remove());
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    },
+
+    /** 弹窗：查看当前牌组 */
+    _showCurrentDeck(app) {
+        const overlay = this._createOverlay(app);
+        if (!GameState.deck || GameState.deck.length === 0) {
+            overlay.innerHTML = `
+                <div class="modal-card">
+                    <h2>🃏 当前牌组</h2>
+                    <p class="modal-empty">尚未组建牌组，请先选择英雄并组牌。</p>
+                    <button class="btn-home modal-close">关闭</button>
+                </div>
+            `;
+        } else {
+            const counts = {};
+            GameState.deck.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
+            const cards = Object.entries(counts).map(([id, count]) => {
+                const card = CardLibrary.getCard(id);
+                const upgLv = GameState.cardUpgrades[id] || 0;
+                const desc = CardLibrary.getUpgradedDescription(card, upgLv);
+                return { ...card, count, upgLv, desc };
+            });
+
+            overlay.innerHTML = `
+                <div class="modal-card">
+                    <h2>🃏 当前牌组 (${GameState.deck.length} 张)</h2>
+                    <div class="modal-grid">${cards.map(c => `
+                        <div class="modal-card-item" style="border-color: ${c.color};${c.upgLv > 0 ? ' box-shadow: 0 0 6px rgba(46,204,113,0.35);' : ''}">
+                            <div class="card-cost">⚡${c.cost} <span class="card-count">×${c.count}</span></div>
+                            <div class="card-name" style="color: ${c.color};">${c.name}</div>
+                            <div class="card-desc"${c.upgLv > 0 ? ' style="color:#2ecc71;"' : ''}>${c.desc}</div>
+                            ${c.upgLv > 0 ? `<div class="upgrade-badge" style="position:static;display:inline-block;margin-top:4px;">+${c.upgLv}</div>` : ''}
+                        </div>
+                    `).join('')}</div>
+                    <button class="btn-home modal-close">关闭</button>
+                </div>
+            `;
+        }
+        overlay.querySelector('.modal-close').addEventListener('click', () => overlay.remove());
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    },
+
+    /** 创建遮罩层 */
+    _createOverlay(app) {
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay';
+        app.appendChild(overlay);
+        return overlay;
+    },
+
+    // ========== 战斗界面 ==========
+
+    _renderBattle(app) {
+        const hero = GameState.hero;
+        const monster = GameState.monster;
+        const heroDef = HeroLibrary.getHero(GameState.heroId);
+
+        app.innerHTML = `
+            <div class="battle-screen">
+                <!-- 左侧：战斗日志 -->
+                <div class="log-sidebar">
+                    <div class="log-title">📋 战斗日志</div>
+                    <div class="log-content" id="battle-log">
+                        ${GameState.battleLog.map(l => `<div class="log-line">${l}</div>`).join('')}
+                    </div>
+                </div>
+
+                <!-- 右侧：主战斗区域 -->
+                <div class="battle-main">
+                    <!-- 顶栏：返回按钮 -->
+                    <div class="battle-top-bar">
+                        <span class="turn-info">第 ${GameState.turn} 回合</span>
+                        <button class="btn-return" id="btn-return-battle" title="放弃本场战斗">🏠 返回</button>
+                    </div>
+
+                    <!-- 上方：魔兽 -->
+                    <div class="monster-zone">
+                        <div class="monster-card" style="border-color: ${monster.color};">
+                            <div class="monster-icon">${monster.icon}</div>
+                            <div class="monster-info">
+                                <div class="monster-name">${monster.name}</div>
+                                <div class="hp-bar-container">
+                                    <div class="hp-bar monster-hp-bar" style="width:${Math.max(0, monster.hp / monster.maxHp * 100)}%; background: ${monster.color};"></div>
+                                    <span class="hp-text">❤️ ${Math.max(0, monster.hp)}/${monster.maxHp}</span>
+                                </div>
+                                <div class="status-icons">
+                                    ${monster.armor > 0 ? `<span class="status armor" title="护甲：抵挡等量伤害">🛡️${monster.armor}</span>` : ''}
+                                    ${monster.strength > 0 ? `<span class="status strength" title="力量：攻击伤害 +${monster.strength}">💪${monster.strength}</span>` : ''}
+                                    ${monster.weak > 0 ? `<span class="status debuff" title="虚弱：造成的伤害 -25%（每层）">😵${monster.weak}</span>` : ''}
+                                    ${monster.vulnerable > 0 ? `<span class="status debuff" title="易伤：受到的伤害 +50%（每层）">🎯${monster.vulnerable}</span>` : ''}
+                                    ${monster.bleed > 0 ? `<span class="status debuff" title="流血：每回合失去 ${monster.bleed} 点生命">🩸${monster.bleed}</span>` : ''}
+                                    ${monster.thorns > 0 ? `<span class="status buff" title="荆棘：受到攻击时反伤 ${monster.thorns} 点">🌿${monster.thorns}</span>` : ''}
+                                    ${monster.regen > 0 ? `<span class="status buff" title="再生：每回合回复 ${monster.regen} 点生命">💚${monster.regen}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 中间：出牌区 -->
+                    <div class="battle-zone" id="battle-zone">
+                        ${this._renderPlayedCards()}
+                    </div>
+
+                    <!-- 下方：英雄 -->
+                    <div class="hero-zone">
+                        <div class="hero-battle-card">
+                            <div class="hero-battle-info">
+                                <span class="hero-battle-name">${heroDef.icon} ${heroDef.name}</span>
+                                <div class="hp-bar-container small">
+                                    <div class="hp-bar hero-hp-bar" style="width:${Math.max(0, hero.hp / hero.maxHp * 100)}%;"></div>
+                                    <span class="hp-text">❤️ ${Math.max(0, hero.hp)}/${hero.maxHp}</span>
+                                </div>
+                                <div class="status-icons">
+                                    <span class="status energy" title="能量：用于打出卡牌">⚡${hero.energy}</span>
+                                    ${hero.armor > 0 ? `<span class="status armor" title="护甲：抵挡等量伤害">🛡️${hero.armor}</span>` : ''}
+                                    ${hero.strength > 0 ? `<span class="status strength" title="力量：攻击伤害 +${hero.strength}">💪${hero.strength}</span>` : ''}
+                                    ${hero.weak > 0 ? `<span class="status debuff" title="虚弱：造成的伤害 -25%（每层）">😵${hero.weak}</span>` : ''}
+                                    ${hero.vulnerable > 0 ? `<span class="status debuff" title="易伤：受到的伤害 +50%（每层）">🎯${hero.vulnerable}</span>` : ''}
+                                    ${hero.bleed > 0 ? `<span class="status debuff" title="流血：每回合失去 ${hero.bleed} 点生命">🩸${hero.bleed}</span>` : ''}
+                                </div>
+                                <div class="deck-info">
+                                    📦 抽牌堆: ${GameState.drawPile.length} | 🗑️ 弃牌堆: ${GameState.discardPile.length}
+                                </div>
+                            </div>
+                            <div class="hero-actions">
+                                <button class="btn-skill" id="btn-hero-skill" 
+                                    ${GameState.heroSkillUsed ? 'disabled' : ''}
+                                    title="${heroDef.skillDescription}">
+                                    ⭐ ${heroDef.skillName}
+                                    ${GameState.heroSkillUsed ? '(已使用)' : ''}
+                                </button>
+                                <button class="btn-end-turn" id="btn-end-turn">⏩ 结束回合</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 底部：手牌 -->
+                    <div class="hand-zone">
+                        <div class="hand-label">🃏 手牌（点击出牌）</div>
+                        <div class="hand-cards" id="hand-cards">
+                            ${this._renderHandCards()}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // 绑定事件
+        this._bindBattleEvents();
+        this._scrollLogToBottom();
+    },
+
+    /** 渲染手牌 */
+    _renderHandCards() {
+        if (GameState.hand.length === 0) {
+            return '<div class="no-cards">手中无牌</div>';
+        }
+
+        return GameState.hand.map(cardId => {
+            const card = CardLibrary.getCard(cardId);
+            const canPlay = CombatEngine.canPlayCard(GameState, cardId);
+            const actualCost = CombatEngine.getActualCost(GameState, card);
+            const costDisplay = actualCost !== card.cost
+                ? `<span class="cost-discount">${card.cost}→${actualCost}</span>`
+                : `${actualCost}`;
+
+            const upgradeLv = GameState.cardUpgrades[card.id] || 0;
+            const upgBadge = upgradeLv > 0
+                ? `<div class="card-upgrade-badge">+${upgradeLv}</div>`
+                : '';
+            const displayDesc = CardLibrary.getUpgradedDescription(card, upgradeLv);
+
+            return `
+                <div class="card ${canPlay ? 'playable' : 'unplayable'}" 
+                     data-card-id="${card.id}"
+                     style="border-color: ${card.color};${upgradeLv > 0 ? ' box-shadow: 0 0 6px rgba(46,204,113,0.35);' : ''}"
+                     title="${displayDesc}${!canPlay ? ' (能量不足)' : ''}">
+                    <div class="card-cost">⚡${costDisplay}</div>
+                    <div class="card-name" style="color: ${card.color};">${card.name}</div>
+                    <div class="card-type">${this._typeLabel(card.type)}</div>
+                    <div class="card-desc"${upgradeLv > 0 ? ' style="color:#2ecc71;"' : ''}>${displayDesc}</div>
+                    ${upgBadge}
+                    ${card.rarity === 'rare' ? '<div class="card-rarity">稀有</div>' : ''}
+                    ${card.rarity === 'uncommon' ? '<div class="card-rarity uncommon">精良</div>' : ''}
+                </div>
+            `;
+        }).join('');
+    },
+
+    /** 渲染出牌区 */
+    _renderPlayedCards() {
+        const playerCards = GameState.playedCardsThisTurn || [];
+        const monsterCard = GameState.lastMonsterAction;
+        const hasContent = playerCards.length > 0 || monsterCard;
+
+        if (!hasContent) {
+            return '<div class="battle-zone-placeholder">⚔️ 出牌区</div>';
+        }
+
+        return `
+            <div class="played-area">
+                <div class="played-row monster-row">
+                    <span class="played-label">🐺 魔兽</span>
+                    ${monsterCard ? `
+                        <div class="played-card monster-played" style="border-color: ${monsterCard.color};">
+                            <div class="played-card-name" style="color: ${monsterCard.color};">${monsterCard.name}</div>
+                            <div class="played-card-desc">${monsterCard.description}</div>
+                        </div>
+                    ` : '<div class="played-empty">—</div>'}
+                </div>
+                <div class="played-row player-row">
+                    <span class="played-label">⚔️ 猎魔者</span>
+                    ${playerCards.length > 0 ? playerCards.map(c => `
+                        <div class="played-card player-played" style="border-color: ${c.card.color};">
+                            <div class="played-card-name" style="color: ${c.card.color};">${c.card.name}</div>
+                            <div class="played-card-desc">${c.card.description}</div>
+                        </div>
+                    `).join('') : '<div class="played-empty">—</div>'}
+                </div>
+            </div>
+        `;
+    },
+
+    _typeLabel(type) {
+        const map = { attack: '⚔️ 攻击', defense: '🛡️ 防御', skill: '✨ 技能' };
+        return map[type] || type;
+    },
+
+    /** 绑定战斗事件 */
+    _bindBattleEvents() {
+        // 卡牌点击
+        document.querySelectorAll('.card.playable').forEach(cardEl => {
+            cardEl.addEventListener('click', (e) => {
+                const cardId = e.currentTarget.dataset.cardId;
+                GameState.playCard(cardId);
+                this.render();
+            });
+        });
+
+        // 英雄技能
+        const skillBtn = document.getElementById('btn-hero-skill');
+        if (skillBtn && !GameState.heroSkillUsed) {
+            skillBtn.addEventListener('click', () => {
+                GameState.useHeroSkill();
+                this.render();
+            });
+        }
+
+        // 结束回合
+        const endTurnBtn = document.getElementById('btn-end-turn');
+        if (endTurnBtn) {
+            endTurnBtn.addEventListener('click', () => {
+                GameState.endPlayerTurn();
+                this.render();
+                // 延迟开始新回合，展示出牌动画
+                if (GameState._needsNewTurn) {
+                    endTurnBtn.disabled = true;
+                    setTimeout(() => {
+                        if (GameState.currentScreen === 'battle' && GameState._needsNewTurn) {
+                            GameState.startNewTurn();
+                            this.render();
+                        }
+                    }, 1200);
+                }
+            });
+        }
+
+        // 返回主界面
+        const returnBtn = document.getElementById('btn-return-battle');
+        if (returnBtn) {
+            returnBtn.addEventListener('click', () => {
+                if (confirm('确定要放弃本场战斗返回主界面吗？')) {
+                    GameState.returnToMain();
+                    this.render();
+                }
+            });
+        }
+    },
+
+    /** 滚动日志到底部 */
+    _scrollLogToBottom() {
+        setTimeout(() => {
+            const logEl = document.getElementById('battle-log');
+            if (logEl) logEl.scrollTop = logEl.scrollHeight;
+        }, 50);
+    },
+
+    // ========== 组牌界面 ==========
+
+    _renderDeckBuild(app) {
+        const availableCards = CardLibrary.getCardsForHero(GameState.heroId);
+        // selected counts: { cardId: count }
+        const selected = {};
+        let totalSelected = 0;
+
+        const renderContent = () => {
+            const gridHTML = availableCards.map(c => {
+                const count = selected[c.id] || 0;
+                return `
+                    <div class="deck-build-card ${count > 0 ? 'selected' : ''}" data-card-id="${c.id}"
+                         style="border-color: ${c.color};">
+                        <div class="card-cost">⚡${c.cost}</div>
+                        <div class="card-name" style="color: ${c.color};">${c.name}</div>
+                        <div class="card-type">${this._typeLabel(c.type)}</div>
+                        <div class="card-desc">${c.description}</div>
+                        <div class="select-count">${count > 0 ? '✅ ×' + count : '左键添加'}</div>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="deck-build-screen">
+                    <h1>🃏 组建牌组</h1>
+                    <p class="build-info">选择 <strong>20</strong> 张卡牌组成你的牌组 
+                        <span class="build-progress">（已选：${totalSelected}/20）</span>
+                    </p>
+                    <p class="rebuild-note">💡 左键添加（每张最多2张），右键撤销</p>
+                    <div class="build-grid">${gridHTML}</div>
+                    <div class="build-actions">
+                        <button class="btn-home" id="btn-cancel-build">返回</button>
+                        <button class="btn-confirm-build ${totalSelected === 20 ? '' : 'disabled'}" 
+                                id="btn-confirm-build" ${totalSelected === 20 ? '' : 'disabled'}>
+                            ⚔️ 开始冒险
+                        </button>
+                    </div>
+                </div>
+            `;
+        };
+
+        app.innerHTML = renderContent();
+
+        const bindEvents = () => {
+            app.querySelectorAll('.deck-build-card').forEach(cardEl => {
+                cardEl.addEventListener('click', (e) => {
+                    const cardId = e.currentTarget.dataset.cardId;
+                    const cur = selected[cardId] || 0;
+                    if (cur >= 2 || totalSelected >= 20) return;
+                    selected[cardId] = cur + 1;
+                    totalSelected++;
+                    app.innerHTML = renderContent();
+                    bindEvents();
+                });
+                cardEl.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    const cardId = e.currentTarget.dataset.cardId;
+                    if (selected[cardId]) {
+                        selected[cardId]--;
+                        totalSelected--;
+                        if (!selected[cardId]) delete selected[cardId];
+                        app.innerHTML = renderContent();
+                        bindEvents();
+                    }
+                });
+            });
+
+            const confirmBtn = document.getElementById('btn-confirm-build');
+            if (confirmBtn && totalSelected === 20) {
+                confirmBtn.addEventListener('click', () => {
+                    const cardIds = [];
+                    for (const [id, count] of Object.entries(selected)) {
+                        for (let i = 0; i < count; i++) cardIds.push(id);
+                    }
+                    GameState.buildDeck(cardIds);
+                    this.render();
+                });
+            }
+
+            const cancelBtn = document.getElementById('btn-cancel-build');
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', () => {
+                    GameState.returnToMain();
+                    this.render();
+                });
+            }
+        };
+        bindEvents();
+    },
+
+    // ========== 击杀升级界面（每只魔兽后） ==========
+
+    _renderUpgradeCard(app) {
+        const nextMonsterIdx = GameState.roundMonsterIndex + 1;
+        const hasMore = nextMonsterIdx < GameState.roundMonsterOrder.length;
+        const nextMonsterName = hasMore
+            ? MonsterLibrary.getMonster(GameState.roundMonsterOrder[nextMonsterIdx]).name
+            : '';
+
+        const uniqueCards = [...new Set(GameState.deck)].map(id => {
+            const card = CardLibrary.getCard(id);
+            const upgradeCount = GameState.cardUpgrades[id] || 0;
+            const displayDesc = CardLibrary.getUpgradedDescription(card, upgradeCount);
+            return { ...card, upgradeCount, displayDesc };
+        });
+
+        app.innerHTML = `
+            <div class="result-screen victory">
+                <h1>🎉 胜利！</h1>
+                <p>击败了 <strong>${GameState.monster.name}</strong>！</p>
+                <div class="battle-stats">
+                    <p>生命：❤️ ${GameState.hero.hp}/${GameState.hero.maxHp} | 进度：${GameState.roundMonsterIndex}/${GameState.roundMonsterOrder.length}</p>
+                </div>
+                <h2>⬆️ 选择一张牌升级</h2>
+                <p class="upgrade-hint-text">从牌组中选择一张卡牌永久增强属性值</p>
+                <div class="upgrade-cards">
+                    ${uniqueCards.map(c => `
+                        <div class="upgrade-card" data-card-id="${c.id}" style="border-color: ${c.color};">
+                            <div class="card-cost">⚡${c.cost}</div>
+                            <div class="card-name" style="color: ${c.color};">${c.name}</div>
+                            <div class="card-type">${this._typeLabel(c.type)}</div>
+                            <div class="card-desc">${c.displayDesc}</div>
+                            ${c.upgradeCount > 0 ? `<div class="upgrade-badge">已升级 ${c.upgradeCount} 次</div>` : ''}
+                            <div class="upgrade-hint">+${c.type === 'attack' || c.type === 'defense' ? '2' : '1'} 属性</div>
+                        </div>
+                    `).join('')}
+                </div>
+                <p class="next-info">${hasMore ? `下一场：🐺 ${nextMonsterName}` : '本轮最后一只！'}</p>
+            </div>
+        `;
+
+        app.querySelectorAll('.upgrade-card').forEach(cardEl => {
+            cardEl.addEventListener('click', (e) => {
+                const cardId = e.currentTarget.dataset.cardId;
+                GameState.upgradeCard(cardId);
+
+                const newCount = GameState.cardUpgrades[cardId] || 0;
+                const card = CardLibrary.getCard(cardId);
+                const newDesc = CardLibrary.getUpgradedDescription(card, newCount);
+
+                // 视觉反馈：高亮选中卡牌，禁用所有卡牌
+                app.querySelectorAll('.upgrade-card').forEach(el => {
+                    el.style.pointerEvents = 'none';
+                    el.style.opacity = '0.5';
+                });
+                e.currentTarget.style.opacity = '1';
+                e.currentTarget.style.borderColor = '#2ecc71';
+                e.currentTarget.style.boxShadow = '0 0 20px rgba(46, 204, 113, 0.6)';
+
+                // 更新描述文字为升级后数值
+                const descEl = e.currentTarget.querySelector('.card-desc');
+                if (descEl) {
+                    descEl.textContent = newDesc;
+                    descEl.style.color = '#2ecc71';
+                }
+
+                // 更新升级徽章
+                const badge = e.currentTarget.querySelector('.upgrade-badge');
+                if (badge) {
+                    badge.textContent = `已升级 ${newCount} 次 ✅`;
+                    badge.style.background = '#2ecc71';
+                } else {
+                    const div = document.createElement('div');
+                    div.className = 'upgrade-badge';
+                    div.textContent = `已升级 ${newCount} 次 ✅`;
+                    div.style.background = '#2ecc71';
+                    e.currentTarget.appendChild(div);
+                }
+                // 更新提示文字
+                const hint = e.currentTarget.querySelector('.upgrade-hint');
+                if (hint) hint.textContent = '✅ 升级完成！';
+
+                // 延迟后进入下一场
+                setTimeout(() => {
+                    GameState.finishUpgrade();
+                    this.render();
+                }, 1200);
+            });
+        });
+    },
+
+    // ========== 重组牌组界面（每轮结束后） ==========
+
+    _renderDeckRebuild(app) {
+        const availableCards = CardLibrary.getCardsForHero(GameState.heroId);
+        const selected = {};
+        let totalSelected = 0;
+
+        const renderContent = () => {
+            const gridHTML = availableCards.map(c => {
+                const count = selected[c.id] || 0;
+                const upgLv = GameState.cardUpgrades[c.id] || 0;
+                const displayDesc = CardLibrary.getUpgradedDescription(c, upgLv);
+                return `
+                    <div class="deck-build-card ${count > 0 ? 'selected' : ''}" data-card-id="${c.id}"
+                         style="border-color: ${c.color};">
+                        <div class="card-cost">⚡${c.cost}</div>
+                        <div class="card-name" style="color: ${c.color};">${c.name}</div>
+                        <div class="card-desc"${upgLv > 0 ? ' style="color:#2ecc71;"' : ''}>${displayDesc}</div>
+                        ${upgLv > 0 ? `<div class="upgrade-badge">已升级 ${upgLv} 次</div>` : ''}
+                        <div class="select-count">${count > 0 ? '✅ ×' + count : '左键添加'}</div>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="deck-build-screen">
+                    <h1>🔄 重组牌组</h1>
+                    <p class="build-info">
+                        等级 <strong>Lv.${GameState.level}</strong> → <strong>Lv.${GameState.level + 1}</strong> | 
+                        选择 <strong>20</strong> 张卡牌
+                        <span class="build-progress">（已选：${totalSelected}/20）</span>
+                    </p>
+                    <p class="rebuild-note">💡 左键添加（每张最多2张），右键撤销 | 卡牌升级永久保留</p>
+                    <div class="build-grid">${gridHTML}</div>
+                    <div class="build-actions">
+                        <button class="btn-confirm-build ${totalSelected === 20 ? '' : 'disabled'}" 
+                                id="btn-confirm-rebuild" ${totalSelected === 20 ? '' : 'disabled'}>
+                            ✅ 确认牌组，继续 Lv.${GameState.level + 1}
+                        </button>
+                    </div>
+                </div>
+            `;
+        };
+
+        app.innerHTML = renderContent();
+
+        const bindEvents = () => {
+            app.querySelectorAll('.deck-build-card').forEach(cardEl => {
+                cardEl.addEventListener('click', (e) => {
+                    const cardId = e.currentTarget.dataset.cardId;
+                    const cur = selected[cardId] || 0;
+                    if (cur >= 2 || totalSelected >= 20) return;
+                    selected[cardId] = cur + 1;
+                    totalSelected++;
+                    app.innerHTML = renderContent();
+                    bindEvents();
+                });
+                cardEl.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    const cardId = e.currentTarget.dataset.cardId;
+                    if (selected[cardId]) {
+                        selected[cardId]--;
+                        totalSelected--;
+                        if (!selected[cardId]) delete selected[cardId];
+                        app.innerHTML = renderContent();
+                        bindEvents();
+                    }
+                });
+            });
+
+            const confirmBtn = document.getElementById('btn-confirm-rebuild');
+            if (confirmBtn && totalSelected === 20) {
+                confirmBtn.addEventListener('click', () => {
+                    const cardIds = [];
+                    for (const [id, count] of Object.entries(selected)) {
+                        for (let i = 0; i < count; i++) cardIds.push(id);
+                    }
+                    GameState.rebuildDeck(cardIds);
+                    GameState.finishRebuild();
+                    this.render();
+                });
+            }
+        };
+        bindEvents();
+    },
+
+    // ========== 通关界面 ==========
+
+    _renderGameComplete(app) {
+        app.innerHTML = `
+            <div class="result-screen game-complete">
+                <h1>👑 通关！</h1>
+                <p class="complete-desc">恭喜！你已达到 <strong>Lv.10</strong>，完成了所有狩猎！</p>
+                <div class="battle-stats">
+                    <p>🏆 最强猎魔者</p>
+                </div>
+                <p class="reset-note">游戏数据已重置，牌库恢复原始状态。</p>
+                <button class="btn-restart" id="btn-reset">🔄 重新开始</button>
+            </div>
+        `;
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            GameState.resetGame();
+            this.render();
+        });
+    },
+
+    // ========== 失败界面 ==========
+
+    _renderDefeat(app) {
+        app.innerHTML = `
+            <div class="result-screen defeat">
+                <h1>💀 阵亡</h1>
+                <p>你被 <strong>${GameState.monster.name}</strong> 击败了...</p>
+                <div class="battle-stats">
+                    <p>坚持了 ${GameState.turn} 回合</p>
+                    <p>牌组大小：🃏 ${GameState.deck.length} 张</p>
+                </div>
+                <div class="battle-log-summary">
+                    <h3>📋 战斗回顾</h3>
+                    <div class="log-content">
+                        ${GameState.battleLog.map(l => `<div class="log-line">${l}</div>`).join('')}
+                    </div>
+                </div>
+                <div class="defeat-actions">
+                    <button class="btn-restart" id="btn-restart">🔄 重新开始</button>
+                    <button class="btn-home" id="btn-home">🏠 返回主界面</button>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            GameState.init();
+            this.render();
+        });
+
+        document.getElementById('btn-home').addEventListener('click', () => {
+            GameState.init();
+            this.render();
+        });
+    },
+};

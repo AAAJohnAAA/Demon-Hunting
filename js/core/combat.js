@@ -1,0 +1,441 @@
+/**
+ * 战斗引擎 —— 核心战斗逻辑
+ * 
+ * 负责：
+ * - 执行卡牌效果（伤害、护甲、Buff/Debuff 等）
+ * - 处理怪物行动
+ * - 结算回合开始/结束效果（流血、被动等）
+ */
+
+const CombatEngine = {
+    /**
+     * 执行一张卡牌的所有效果
+     * @param {object} state - 游戏状态（会被直接修改）
+     * @param {object} card - 卡牌对象
+     */
+    playCard(state, card) {
+        const log = state.battleLog;
+        const hero = state.hero;
+        const monster = state.monster;
+
+        // 卡牌升级加成：每级 +2 伤害/+2 护甲/+1 技能值
+        const upgradeLv = (state.cardUpgrades && state.cardUpgrades[card.id]) || 0;
+
+        for (const effect of card.effects) {
+            // 应用升级加成
+            const boostedEffect = { ...effect };
+            if (upgradeLv > 0) {
+                const bonus = effect.type === EffectType.GAIN_STRENGTH ||
+                              effect.type === EffectType.APPLY_WEAK ||
+                              effect.type === EffectType.APPLY_VULNERABLE ||
+                              effect.type === EffectType.APPLY_BLEED ||
+                              effect.type === EffectType.DRAW_CARDS ||
+                              effect.type === EffectType.GAIN_ENERGY
+                    ? upgradeLv  // 技能类每级 +1
+                    : upgradeLv * 2;  // 攻防类每级 +2
+
+                if (boostedEffect.value !== undefined) {
+                    boostedEffect.value += bonus;
+                }
+                if (boostedEffect.strGain !== undefined && boostedEffect.strGain > 0) {
+                    boostedEffect.strGain += bonus;
+                }
+            }
+
+            if (upgradeLv > 0) {
+                const valDiff = (boostedEffect.value !== undefined && effect.value !== undefined)
+                    ? boostedEffect.value - effect.value : 0;
+                const strDiff = (boostedEffect.strGain !== undefined && effect.strGain !== undefined)
+                    ? boostedEffect.strGain - effect.strGain : 0;
+                const totalBonus = valDiff || strDiff;
+                if (totalBonus > 0) {
+                    log.push(`⬆️ 【${card.name}】升级 Lv.${upgradeLv} → 效果 +${totalBonus}`);
+                }
+            }
+            switch (boostedEffect.type) {
+                case EffectType.DEAL_DAMAGE:
+                    this._dealDamage(state, boostedEffect, card, 'single');
+                    break;
+
+                case EffectType.DEAL_DAMAGE_TIMES:
+                    for (let i = 0; i < (boostedEffect.times || 1); i++) {
+                        this._dealDamage(state, boostedEffect, card, 'single');
+                    }
+                    break;
+
+                case EffectType.GAIN_ARMOR:
+                    hero.armor += boostedEffect.value;
+                    log.push(`🛡️ 获得 ${boostedEffect.value} 点护甲（当前：${hero.armor}）`);
+                    break;
+
+                case EffectType.GAIN_STRENGTH:
+                    hero.strength += boostedEffect.value;
+                    log.push(`💪 获得 ${boostedEffect.value} 点力量（当前：${hero.strength}）`);
+                    break;
+
+                case EffectType.APPLY_WEAK:
+                    monster.weak += boostedEffect.value;
+                    log.push(`😵 对怪物施加 ${boostedEffect.value} 层虚弱（当前：${monster.weak}）`);
+                    break;
+
+                case EffectType.APPLY_VULNERABLE:
+                    monster.vulnerable += boostedEffect.value;
+                    log.push(`🎯 对怪物施加 ${boostedEffect.value} 层易伤（当前：${monster.vulnerable}）`);
+                    break;
+
+                case EffectType.APPLY_BLEED:
+                    monster.bleed += boostedEffect.value;
+                    log.push(`🩸 对怪物施加 ${boostedEffect.value} 层流血（当前：${monster.bleed}）`);
+                    break;
+
+                case EffectType.DRAW_CARDS:
+                    this._drawCards(state, boostedEffect.value);
+                    break;
+
+                case EffectType.GAIN_ENERGY:
+                    hero.energy += boostedEffect.value;
+                    log.push(`⚡ 获得 ${boostedEffect.value} 点能量（当前：${hero.energy}）`);
+                    break;
+
+                case EffectType.HEAL:
+                    hero.hp = Math.min(hero.maxHp, hero.hp + boostedEffect.value);
+                    log.push(`💚 回复 ${boostedEffect.value} 点生命（当前：${hero.hp}/${hero.maxHp}）`);
+                    break;
+
+                case EffectType.LOSE_HP_GAIN_STR:
+                    hero.hp -= (boostedEffect.hpLoss || 0);
+                    log.push(`💔 失去 ${boostedEffect.hpLoss || 0} 点生命（当前：${hero.hp}/${hero.maxHp}）`);
+                    if (boostedEffect.strGain > 0) {
+                        hero.strength += boostedEffect.strGain;
+                        log.push(`💪 获得 ${boostedEffect.strGain} 点力量（当前：${hero.strength}）`);
+                    }
+                    if (boostedEffect.drawCards > 0) {
+                        this._drawCards(state, boostedEffect.drawCards);
+                    }
+                    break;
+
+                default:
+                    log.push(`⚠️ 未知效果类型: ${boostedEffect.type}`);
+                    break;
+            }
+        }
+    },
+
+    /**
+     * 造成伤害（内部方法）
+     */
+    _dealDamage(state, effect, card, mode) {
+        const hero = state.hero;
+        const monster = state.monster;
+        const log = state.battleLog;
+
+        let baseDamage = effect.value;
+        // 力量加成
+        baseDamage += hero.strength;
+        // 易伤加成（+50% 每层，乘法叠加）
+        if (monster.vulnerable > 0) {
+            const multiplier = 1 + 0.5 * monster.vulnerable;
+            baseDamage = Math.floor(baseDamage * multiplier);
+        }
+        // 吸血效果
+        const lifesteal = effect.lifesteal || false;
+
+        // 先扣护甲
+        let remaining = baseDamage;
+        if (monster.armor > 0) {
+            const blocked = Math.min(monster.armor, remaining);
+            monster.armor -= blocked;
+            remaining -= blocked;
+            log.push(`⚔️ ${card.name} 造成 ${baseDamage} 点伤害（护甲抵挡 ${blocked}）`);
+        }
+
+        // 再扣生命
+        if (remaining > 0) {
+            monster.hp -= remaining;
+            if (!(monster.armor > 0 && remaining < baseDamage)) {
+                // 如果没有护甲抵挡，简化日志
+                if (monster.armor === 0) {
+                    log.push(`⚔️ ${card.name} 造成 ${baseDamage} 点伤害（怪物剩余 HP: ${Math.max(0, monster.hp)}）`);
+                }
+            }
+        } else if (remaining === 0 && monster.armor === 0) {
+            log.push(`⚔️ ${card.name} 造成 ${baseDamage} 点伤害（怪物剩余 HP: ${Math.max(0, monster.hp)}）`);
+        }
+
+        // 吸血
+        if (lifesteal && baseDamage > 0) {
+            const healAmount = baseDamage;
+            hero.hp = Math.min(hero.maxHp, hero.hp + healAmount);
+            log.push(`💚 吸血回复 ${healAmount} 点生命`);
+        }
+
+        // 荆棘反伤
+        if (monster.thorns > 0 && baseDamage > 0) {
+            let reflect = monster.thorns;
+            if (hero.armor > 0) {
+                const blocked = Math.min(hero.armor, reflect);
+                hero.armor -= blocked;
+                reflect -= blocked;
+            }
+            if (reflect > 0) {
+                hero.hp -= reflect;
+            }
+            log.push(`🌿 荆棘反伤：受到 ${monster.thorns} 点反伤`);
+        }
+    },
+
+    /**
+     * 抽牌
+     */
+    _drawCards(state, count) {
+        const log = state.battleLog;
+        const drawn = [];
+        for (let i = 0; i < count; i++) {
+            if (state.drawPile.length === 0) {
+                // 洗入弃牌堆
+                if (state.discardPile.length === 0) {
+                    log.push('📭 牌堆已空，无法抽牌');
+                    break;
+                }
+                this._shuffleDiscardIntoDraw(state);
+            }
+            const cardId = state.drawPile.pop();
+            state.hand.push(cardId);
+            drawn.push(CardLibrary.getCard(cardId).name);
+        }
+        if (drawn.length > 0) {
+            log.push(`🃏 抽到：${drawn.join('、')}`);
+        }
+    },
+
+    /**
+     * 将弃牌堆洗入抽牌堆
+     */
+    _shuffleDiscardIntoDraw(state) {
+        state.drawPile = state.drawPile.concat(state.discardPile);
+        state.discardPile = [];
+        // Fisher-Yates 洗牌
+        for (let i = state.drawPile.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [state.drawPile[i], state.drawPile[j]] = [state.drawPile[j], state.drawPile[i]];
+        }
+        state.battleLog.push('🔄 弃牌堆洗入抽牌堆');
+    },
+
+    /**
+     * 怪物行动
+     * @returns {object} 怪物使用的技能
+     */
+    monsterAct(state) {
+        const monster = state.monster;
+        const hero = state.hero;
+        const log = state.battleLog;
+
+        // 选择技能
+        const skill = this._selectMonsterSkill(state);
+        if (!skill) return null;
+
+        log.push(`\n🐺 ${monster.name} 使用【${skill.name}】`);
+        log.push(`   ${skill.description}`);
+
+        // 执行技能效果
+        for (const effect of skill.effects) {
+            switch (effect.type) {
+                case 'dealDamage': {
+                    let damage = effect.value;
+                    // 怪物力量加成
+                    damage += (monster.strength || 0);
+                    // 虚弱减成（-25% 每层，乘法叠加）
+                    if ((monster.weak || 0) > 0) {
+                        const multiplier = Math.max(0, 1 - 0.25 * monster.weak);
+                        damage = Math.floor(damage * multiplier);
+                    }
+                    // 易伤（英雄身上的）
+                    let remaining = damage;
+                    if (hero.armor > 0) {
+                        const blocked = Math.min(hero.armor, remaining);
+                        hero.armor -= blocked;
+                        remaining -= blocked;
+                        log.push(`🛡️ 护甲抵挡 ${blocked} 点伤害`);
+                    }
+                    if (remaining > 0) {
+                        hero.hp -= remaining;
+                    }
+                    log.push(`💥 对英雄造成 ${damage} 点伤害（英雄剩余 HP: ${Math.max(0, hero.hp)}）`);
+                    break;
+                }
+                case 'gainArmor':
+                    monster.armor += effect.value;
+                    log.push(`🛡️ ${monster.name} 获得 ${effect.value} 点护甲`);
+                    break;
+                case 'gainStrength':
+                    monster.strength = (monster.strength || 0) + effect.value;
+                    log.push(`💪 ${monster.name} 获得 ${effect.value} 点力量（当前：${monster.strength}）`);
+                    break;
+                case 'applyWeak':
+                    hero.weak = (hero.weak || 0) + effect.value;
+                    log.push(`😵 英雄被施加 ${effect.value} 层虚弱（当前：${hero.weak}）`);
+                    break;
+                case 'applyVulnerable':
+                    hero.vulnerable = (hero.vulnerable || 0) + effect.value;
+                    log.push(`🎯 英雄被施加 ${effect.value} 层易伤（当前：${hero.vulnerable}）`);
+                    break;
+                case 'applyBleed':
+                    hero.bleed = (hero.bleed || 0) + effect.value;
+                    log.push(`🩸 英雄被施加 ${effect.value} 层流血（当前：${hero.bleed}）`);
+                    break;
+                case 'heal':
+                    monster.hp = Math.min(monster.maxHp, monster.hp + effect.value);
+                    log.push(`💚 ${monster.name} 回复 ${effect.value} 点生命`);
+                    break;
+                default:
+                    log.push(`⚠️ 未知怪物效果: ${effect.type}`);
+                    break;
+            }
+        }
+
+        // 减少怪物身上的 debuff 层数
+        this._tickDebuffs(monster);
+
+        return skill;
+    },
+
+    /**
+     * 选择怪物技能
+     */
+    _selectMonsterSkill(state) {
+        const monster = state.monster;
+        const skills = monster.definition.skills;
+
+        if (!skills || skills.length === 0) return null;
+
+        // 意图模式
+        if (monster.definition.intentPattern) {
+            const pattern = monster.definition.intentPattern;
+            if (pattern.type === 'cycle') {
+                const idx = (state.turn - 1) % pattern.sequence.length;
+                return skills[pattern.sequence[idx]] || skills[0];
+            }
+        }
+
+        // 加权随机
+        const totalWeight = skills.reduce((sum, s) => sum + (s.weight || 1), 0);
+        let roll = Math.random() * totalWeight;
+        for (const skill of skills) {
+            roll -= (skill.weight || 1);
+            if (roll <= 0) return skill;
+        }
+        return skills[skills.length - 1];
+    },
+
+    /**
+     * 回合开始结算
+     */
+    startTurn(state) {
+        const hero = state.hero;
+        const monster = state.monster;
+        const log = state.battleLog;
+
+        log.push(`\n--- 第 ${state.turn} 回合 ---`);
+
+        // 重置能量
+        hero.energy = state.baseEnergy;
+
+        // 流血结算（英雄）
+        if (hero.bleed > 0) {
+            log.push(`🩸 英雄流血：失去 ${hero.bleed} 点生命`);
+            hero.hp -= hero.bleed;
+        }
+
+        // 流血结算（怪物）
+        if (monster.bleed > 0) {
+            log.push(`🩸 ${monster.name} 流血：失去 ${monster.bleed} 点生命`);
+            monster.hp -= monster.bleed;
+        }
+
+        // 怪物再生
+        if (monster.regen > 0) {
+            monster.hp = Math.min(monster.maxHp, monster.hp + monster.regen);
+            log.push(`💚 ${monster.name} 再生：回复 ${monster.regen} 点生命`);
+        }
+
+        // 减少 debuff 层数
+        this._tickDebuffs(hero);
+        this._tickDebuffs(monster);
+
+        // 影刃被动：首张攻击牌减费
+        if (state.heroId === 'shadow_blade') {
+            hero.firstAttackDiscount = true;
+        }
+
+        // 抽牌
+        const drawCount = state.cardsPerTurn;
+        log.push(`📥 回合开始，抽 ${drawCount} 张牌`);
+        this._drawCards(state, drawCount);
+    },
+
+    /**
+     * 回合结束结算
+     */
+    endTurn(state) {
+        const hero = state.hero;
+        const log = state.battleLog;
+
+        // 圣光猎手被动：回合结束时有护甲则回复
+        if (state.heroId === 'light_hunter' && hero.armor > 0) {
+            hero.hp = Math.min(hero.maxHp, hero.hp + 2);
+            log.push('✨ 圣光庇护：回复 2 点生命');
+        }
+
+        // 弃掉手牌
+        state.discardPile = state.discardPile.concat(state.hand);
+        state.hand = [];
+        log.push('🗑️ 手牌弃入弃牌堆');
+    },
+
+    /**
+     * 减少 debuff 层数（每回合减1）
+     */
+    _tickDebuffs(entity) {
+        if (entity.weak > 0) entity.weak--;
+        if (entity.vulnerable > 0) entity.vulnerable--;
+        if (entity.bleed > 0) entity.bleed--;
+    },
+
+    /**
+     * 检查战斗是否结束
+     * @returns {string|null} 'win' | 'lose' | null
+     */
+    checkBattleEnd(state) {
+        if (state.monster.hp <= 0) return 'win';
+        if (state.hero.hp <= 0) return 'lose';
+        return null;
+    },
+
+    /**
+     * 检查卡牌是否可打出
+     */
+    canPlayCard(state, cardId) {
+        const card = CardLibrary.getCard(cardId);
+        const hero = state.hero;
+        let cost = card.cost;
+
+        // 影刃被动：首张攻击牌减费
+        if (state.heroId === 'shadow_blade' && hero.firstAttackDiscount && card.type === 'attack') {
+            cost = Math.max(0, cost - 1);
+        }
+
+        return cost <= hero.energy;
+    },
+
+    /**
+     * 获取卡牌实际费用（考虑被动等）
+     */
+    getActualCost(state, card) {
+        let cost = card.cost;
+        if (state.heroId === 'shadow_blade' && state.hero.firstAttackDiscount && card.type === 'attack') {
+            cost = Math.max(0, cost - 1);
+        }
+        return cost;
+    },
+};
