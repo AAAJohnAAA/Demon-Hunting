@@ -1,6 +1,6 @@
 # ⚔️ 猎魔者 Demon Hunter
 
-> 单机卡牌 Roguelike 游戏 | 当前版本 **v1.2**
+> 单机卡牌 Roguelike 游戏 | 当前版本 **v1.2** | [🌐 在线游玩](https://aaajohnaaa.github.io/Demon-Hunting/)
 
 ## 游戏概况
 
