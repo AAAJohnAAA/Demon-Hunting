@@ -718,6 +718,40 @@ button:disabled {
     flex-shrink: 0;
 }
 
+/* 装备区 */
+.equipment-zone {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.equipment-icon {
+    width: 40px;
+    height: 40px;
+    border: 2px solid #555;
+    border-radius: 8px;
+    background: #111;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.eq-icon {
+    font-size: 18px;
+    line-height: 1;
+}
+
+.eq-durability {
+    font-size: 10px;
+    color: #f39c12;
+    font-weight: bold;
+    position: absolute;
+    bottom: 1px;
+    right: 4px;
+}
+
 .btn-skill {
     background: linear-gradient(135deg, #8e44ad, #9b59b6);
     color: white;
@@ -1185,6 +1219,23 @@ button:disabled {
 .deck-build-card .upgrade-badge {
     font-size: 10px;
     margin-top: 2px;
+}
+
+.deck-build-card.restricted {
+    opacity: 0.35;
+    cursor: not-allowed;
+    border-style: dashed;
+}
+
+.deck-build-card.restricted:hover {
+    border-color: #555 !important;
+    transform: none;
+}
+
+.restricted-tag {
+    font-size: 10px;
+    color: #e74c3c;
+    margin-top: 4px;
 }
 
 .build-actions {

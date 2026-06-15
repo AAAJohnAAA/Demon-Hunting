@@ -114,6 +114,40 @@ const CombatEngine = {
                     }
                     break;
 
+                case EffectType.DOUBLE_STRENGTH:
+                    hero.strength *= 2;
+                    log.push(`💪 力量翻倍！（当前：${hero.strength}）`);
+                    break;
+
+                case EffectType.EQUIP:
+                    hero.equipment = hero.equipment || [];
+                    // 移除旧同类型装备的效果
+                    const oldEq = hero.equipment.find(eq => eq.equipType === boostedEffect.equipType);
+                    if (oldEq && oldEq.effect === 'strength') hero.strength -= oldEq.value;
+                    if (oldEq && oldEq.effect === 'thorns') hero.thorns = (hero.thorns || 0) - oldEq.value;
+                    // 过滤旧装备
+                    hero.equipment = hero.equipment.filter(eq => eq.equipType !== boostedEffect.equipType);
+                    // 装备新装备
+                    const newEq = {
+                        name: card.name,
+                        icon: card.name.includes('剑') || card.name.includes('斧') ? '⚔️' :
+                              card.name.includes('屏障') ? '❄️' :
+                              card.name.includes('藤') ? '🛡️' :
+                              card.name.includes('盾') ? '🛡️' : '💍',
+                        equipType: boostedEffect.equipType,
+                        effect: boostedEffect.effect,
+                        value: boostedEffect.value || 0,
+                        durability: boostedEffect.durability,
+                        maxDurability: boostedEffect.durability,
+                        color: card.color,
+                    };
+                    hero.equipment.push(newEq);
+                    // 立即应用效果
+                    if (newEq.effect === 'strength') hero.strength += newEq.value;
+                    if (newEq.effect === 'thorns') hero.thorns = (hero.thorns || 0) + newEq.value;
+                    log.push(`🔧 装备了【${card.name}】（${boostedEffect.equipType === 'weapon' ? '武器' : '护具'}，耐久 ${boostedEffect.durability}）`);
+                    break;
+
                 default:
                     log.push(`⚠️ 未知效果类型: ${boostedEffect.type}`);
                     break;
@@ -243,14 +277,25 @@ const CombatEngine = {
             switch (effect.type) {
                 case 'dealDamage': {
                     let damage = effect.value;
-                    // 怪物力量加成
                     damage += (monster.strength || 0);
-                    // 虚弱减成（-25% 每层，乘法叠加）
                     if ((monster.weak || 0) > 0) {
-                        const multiplier = Math.max(0, 1 - 0.25 * monster.weak);
-                        damage = Math.floor(damage * multiplier);
+                        damage = Math.floor(damage * Math.max(0, 1 - 0.25 * monster.weak));
                     }
-                    // 易伤（英雄身上的）
+
+                    // 装备：免疫伤害
+                    const immune = (hero.equipment || []).some(eq => eq.effect === 'immune');
+                    if (immune) {
+                        log.push('❄️ 寒冰屏障：免疫本次伤害！');
+                        break;
+                    }
+
+                    // 装备：伤害减半
+                    const halved = (hero.equipment || []).some(eq => eq.effect === 'damageHalved');
+                    if (halved) {
+                        damage = Math.ceil(damage / 2);
+                        log.push('🛡️ 藤甲盔：伤害减半');
+                    }
+
                     let remaining = damage;
                     if (hero.armor > 0) {
                         const blocked = Math.min(hero.armor, remaining);
@@ -338,8 +383,10 @@ const CombatEngine = {
 
         log.push(`\n--- 第 ${state.turn} 回合 ---`);
 
-        // 重置能量
+        // 重置能量 + 装备加成
         hero.energy = state.baseEnergy;
+        const energyEq = (hero.equipment || []).find(eq => eq.effect === 'energyPerTurn');
+        if (energyEq) hero.energy += energyEq.value;
 
         // 流血结算（英雄）
         if (hero.bleed > 0) {

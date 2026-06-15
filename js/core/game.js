@@ -94,6 +94,7 @@ const GameState = {
             armor: 0, strength: 0, energy: this.baseEnergy,
             weak: 0, vulnerable: 0, bleed: 0,
             firstAttackDiscount: false,
+            equipment: [],
         };
         this.currentScreen = 'deck_build';
     },
@@ -276,6 +277,17 @@ const GameState = {
     startNewTurn() {
         this._needsNewTurn = false;
         this.playedCardsThisTurn = [];
+        // 装备耐久 -1，移除过期装备并撤销效果
+        this.hero.equipment = (this.hero.equipment || []).filter(eq => {
+            eq.durability--;
+            if (eq.durability <= 0) {
+                if (eq.effect === 'strength') this.hero.strength -= eq.value;
+                if (eq.effect === 'thorns') this.hero.thorns = (this.hero.thorns || 0) - eq.value;
+                this.battleLog.push(`🔧 ${eq.name} 耐久耗尽，已损坏`);
+                return false;
+            }
+            return true;
+        });
         this.turn++;
         CombatEngine.startTurn(this);
     },

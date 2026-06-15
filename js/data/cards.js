@@ -33,353 +33,538 @@ const EffectType = Object.freeze({
     // 特殊类
     DOUBLE_STRENGTH:   'doubleStrength',    // 力量翻倍
     LOSE_HP_GAIN_STR:  'loseHpGainStr',    // 失去生命获得力量
+
+    // 装备类
+    EQUIP:             'equip',             // 装备武器/护具
 });
 
 // ===================== 所有卡牌注册表 =====================
+// 分类：⚔️攻击 🛡️防御 ✨功能
 // 新增卡牌：在此数组中追加对象即可
 const ALL_CARDS = [
-    // ========== 通用基础卡牌 ==========
-    {
-        id: 'slash',
-        name: '斩击',
-        cost: 1,
-        type: 'attack',
-        description: '造成 6 点伤害',
-        color: '#c0392b',
-        effects: [
-            { type: EffectType.DEAL_DAMAGE, value: 6 }
-        ],
-        rarity: 'basic',
-        heroRestriction: null,  // null = 所有英雄可用
-    },
-    {
-        id: 'defend',
-        name: '防御',
-        cost: 1,
-        type: 'defense',
-        description: '获得 5 点护甲',
-        color: '#2980b9',
-        effects: [
-            { type: EffectType.GAIN_ARMOR, value: 5 }
-        ],
-        rarity: 'basic',
-        heroRestriction: null,
-    },
-    {
-        id: 'heavy_strike',
-        name: '重击',
-        cost: 2,
-        type: 'attack',
-        description: '造成 10 点伤害',
-        color: '#c0392b',
-        effects: [
-            { type: EffectType.DEAL_DAMAGE, value: 10 }
-        ],
-        rarity: 'common',
-        heroRestriction: null,
-    },
-    {
-        id: 'battle_cry',
-        name: '战吼',
-        cost: 0,
-        type: 'skill',
-        description: '获得 2 点力量',
-        color: '#8e44ad',
-        effects: [
-            { type: EffectType.GAIN_STRENGTH, value: 2 }
-        ],
-        rarity: 'common',
-        heroRestriction: null,
-    },
+    // ==================== ⚔️ 攻击类（通用） ====================
     {
         id: 'quick_slash',
-        name: '迅斩',
-        cost: 0,
-        type: 'attack',
-        description: '造成 3 点伤害',
-        color: '#c0392b',
-        effects: [
-            { type: EffectType.DEAL_DAMAGE, value: 3 }
-        ],
-        rarity: 'basic',
-        heroRestriction: null,
+        name: '迅斩',        cost: 0, type: 'attack',
+        description: '造成 3 点伤害', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 3 }],
+        rarity: 'basic', heroRestriction: null,
     },
     {
-        id: 'shield_wall',
-        name: '盾墙',
-        cost: 2,
-        type: 'defense',
-        description: '获得 10 点护甲',
-        color: '#2980b9',
-        effects: [
-            { type: EffectType.GAIN_ARMOR, value: 10 }
-        ],
-        rarity: 'common',
-        heroRestriction: null,
+        id: 'slash',
+        name: '斩击',        cost: 1, type: 'attack',
+        description: '造成 6 点伤害', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 6 }],
+        rarity: 'basic', heroRestriction: null,
     },
     {
-        id: 'war_stomp',
-        name: '战争践踏',
-        cost: 2,
-        type: 'attack',
-        description: '造成 8 点伤害，施加 1 层易伤',
-        color: '#c0392b',
+        id: 'precise_strike',
+        name: '精准打击',    cost: 1, type: 'attack',
+        description: '造成 7 点伤害', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 7 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'double_slash',
+        name: '二连斩',      cost: 1, type: 'attack',
+        description: '造成 3 点伤害 2 次', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE_TIMES, value: 3, times: 2 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'armor_break',
+        name: '破甲',        cost: 1, type: 'attack',
+        description: '造成 4 点伤害，施加 1 层易伤', color: '#c0392b',
         effects: [
-            { type: EffectType.DEAL_DAMAGE, value: 8 },
+            { type: EffectType.DEAL_DAMAGE, value: 4 },
             { type: EffectType.APPLY_VULNERABLE, value: 1 }
-        ],
-        rarity: 'common',
-        heroRestriction: null,
-    },
-    {
-        id: 'adrenaline',
-        name: '肾上腺素',
-        cost: 1,
-        type: 'skill',
-        description: '获得 1 点能量，抽 2 张牌',
-        color: '#8e44ad',
-        effects: [
-            { type: EffectType.GAIN_ENERGY, value: 1 },
-            { type: EffectType.DRAW_CARDS, value: 2 }
-        ],
-        rarity: 'uncommon',
-        heroRestriction: null,
-    },
-    {
-        id: 'tactical_retreat',
-        name: '战术撤退',
-        cost: 1,
-        type: 'skill',
-        description: '获得 4 点护甲，抽 1 张牌',
-        color: '#8e44ad',
-        effects: [
-            { type: EffectType.GAIN_ARMOR, value: 4 },
-            { type: EffectType.DRAW_CARDS, value: 1 }
-        ],
-        rarity: 'common',
-        heroRestriction: null,
+        ], rarity: 'common', heroRestriction: null,
     },
     {
         id: 'rend',
-        name: '撕裂',
-        cost: 1,
-        type: 'attack',
-        description: '造成 4 点伤害，施加 2 层流血',
-        color: '#c0392b',
+        name: '撕裂',        cost: 1, type: 'attack',
+        description: '造成 4 点伤害，施加 2 层流血', color: '#c0392b',
         effects: [
             { type: EffectType.DEAL_DAMAGE, value: 4 },
             { type: EffectType.APPLY_BLEED, value: 2 }
-        ],
-        rarity: 'common',
-        heroRestriction: null,
+        ], rarity: 'common', heroRestriction: null,
     },
     {
-        id: 'intimidate',
-        name: '威吓',
-        cost: 1,
-        type: 'skill',
-        description: '施加 2 层虚弱',
-        color: '#8e44ad',
+        id: 'whirlwind',
+        name: '旋风斩',      cost: 2, type: 'attack',
+        description: '造成 4 点伤害 2 次', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE_TIMES, value: 4, times: 2 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'heavy_strike',
+        name: '重击',        cost: 2, type: 'attack',
+        description: '造成 10 点伤害', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 10 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'war_stomp',
+        name: '战争践踏',    cost: 2, type: 'attack',
+        description: '造成 8 点伤害，施加 1 层易伤', color: '#c0392b',
         effects: [
-            { type: EffectType.APPLY_WEAK, value: 2 }
-        ],
-        rarity: 'common',
-        heroRestriction: null,
+            { type: EffectType.DEAL_DAMAGE, value: 8 },
+            { type: EffectType.APPLY_VULNERABLE, value: 1 }
+        ], rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'flame_slash',
+        name: '烈焰斩',      cost: 2, type: 'attack',
+        description: '造成 9 点伤害，施加 1 层流血', color: '#c0392b',
+        effects: [
+            { type: EffectType.DEAL_DAMAGE, value: 9 },
+            { type: EffectType.APPLY_BLEED, value: 1 }
+        ], rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'heavy_smash',
+        name: '猛击',        cost: 2, type: 'attack',
+        description: '造成 12 点伤害', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 12 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'counter',
+        name: '反击',        cost: 2, type: 'attack',
+        description: '获得 6 点护甲，造成 4 点伤害', color: '#c0392b',
+        effects: [
+            { type: EffectType.GAIN_ARMOR, value: 6 },
+            { type: EffectType.DEAL_DAMAGE, value: 4 }
+        ], rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'lethal_strike',
+        name: '致命一击',    cost: 3, type: 'attack',
+        description: '造成 15 点伤害，施加 2 层易伤', color: '#c0392b',
+        effects: [
+            { type: EffectType.DEAL_DAMAGE, value: 15 },
+            { type: EffectType.APPLY_VULNERABLE, value: 2 }
+        ], rarity: 'rare', heroRestriction: null,
     },
     {
         id: 'execute',
-        name: '处决',
-        cost: 3,
-        type: 'attack',
-        description: '造成 20 点伤害',
-        color: '#c0392b',
+        name: '处决',        cost: 3, type: 'attack',
+        description: '造成 20 点伤害', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 20 }],
+        rarity: 'rare', heroRestriction: null,
+    },
+
+    // ==================== 🛡️ 防御类（通用） ====================
+    {
+        id: 'defend',
+        name: '防御',        cost: 1, type: 'defense',
+        description: '获得 5 点护甲', color: '#2980b9',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 5 }],
+        rarity: 'basic', heroRestriction: null,
+    },
+    {
+        id: 'parry',
+        name: '招架',        cost: 1, type: 'defense',
+        description: '获得 7 点护甲', color: '#2980b9',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 7 }],
+        rarity: 'basic', heroRestriction: null,
+    },
+    {
+        id: 'holy_shield_gen',
+        name: '圣盾',        cost: 1, type: 'defense',
+        description: '获得 8 点护甲', color: '#2980b9',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 8 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'dodge',
+        name: '闪避',        cost: 1, type: 'defense',
+        description: '获得 6 点护甲，抽 1 张牌', color: '#2980b9',
         effects: [
-            { type: EffectType.DEAL_DAMAGE, value: 20 }
-        ],
-        rarity: 'rare',
-        heroRestriction: null,
+            { type: EffectType.GAIN_ARMOR, value: 6 },
+            { type: EffectType.DRAW_CARDS, value: 1 }
+        ], rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'shield_wall',
+        name: '盾墙',        cost: 2, type: 'defense',
+        description: '获得 10 点护甲', color: '#2980b9',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 10 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'iron_wall',
+        name: '铁壁',        cost: 2, type: 'defense',
+        description: '获得 12 点护甲', color: '#2980b9',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 12 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'iron_will',
+        name: '钢铁意志',    cost: 2, type: 'defense',
+        description: '获得 8 点护甲，获得 2 点力量', color: '#2980b9',
+        effects: [
+            { type: EffectType.GAIN_ARMOR, value: 8 },
+            { type: EffectType.GAIN_STRENGTH, value: 2 }
+        ], rarity: 'uncommon', heroRestriction: null,
     },
     {
         id: 'fortify',
-        name: '固守',
-        cost: 3,
-        type: 'defense',
-        description: '获得 18 点护甲',
-        color: '#2980b9',
-        effects: [
-            { type: EffectType.GAIN_ARMOR, value: 18 }
-        ],
-        rarity: 'rare',
-        heroRestriction: null,
+        name: '固守',        cost: 3, type: 'defense',
+        description: '获得 18 点护甲', color: '#2980b9',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 18 }],
+        rarity: 'rare', heroRestriction: null,
     },
 
-    // ========== 血猎者专属卡牌 ==========
+    // ==================== ✨ 功能类（通用） ====================
     {
-        id: 'vampiric_blade',
-        name: '吸血之刃',
-        cost: 2,
-        type: 'attack',
-        description: '造成 8 点伤害，回复 4 点生命',
-        color: '#e74c3c',
-        effects: [
-            { type: EffectType.DEAL_DAMAGE, value: 8 },
-            { type: EffectType.HEAL, value: 4 }
-        ],
-        rarity: 'uncommon',
-        heroRestriction: 'blood_hunter',
+        id: 'battle_cry',
+        name: '战吼',        cost: 0, type: 'skill',
+        description: '获得 2 点力量', color: '#8e44ad',
+        effects: [{ type: EffectType.GAIN_STRENGTH, value: 2 }],
+        rarity: 'common', heroRestriction: null,
     },
     {
-        id: 'blood_fury',
-        name: '血之狂怒',
-        cost: 1,
-        type: 'skill',
-        description: '失去 3 点生命，获得 4 点力量',
-        color: '#e74c3c',
+        id: 'prepare',
+        name: '备战',        cost: 0, type: 'skill',
+        description: '获得 1 点能量', color: '#8e44ad',
+        effects: [{ type: EffectType.GAIN_ENERGY, value: 1 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'energy_surge',
+        name: '能量涌动',    cost: 0, type: 'skill',
+        description: '获得 2 点能量', color: '#8e44ad',
+        effects: [{ type: EffectType.GAIN_ENERGY, value: 2 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'fighting_spirit',
+        name: '战意',        cost: 0, type: 'skill',
+        description: '力量翻倍', color: '#8e44ad',
+        effects: [{ type: EffectType.DOUBLE_STRENGTH }],
+        rarity: 'rare', heroRestriction: null,
+    },
+    {
+        id: 'intimidate',
+        name: '威吓',        cost: 1, type: 'skill',
+        description: '施加 2 层虚弱', color: '#8e44ad',
+        effects: [{ type: EffectType.APPLY_WEAK, value: 2 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'weakness_sense',
+        name: '弱点感知',    cost: 1, type: 'skill',
+        description: '施加 2 层易伤，施加 1 层虚弱', color: '#8e44ad',
         effects: [
-            { type: EffectType.LOSE_HP_GAIN_STR, hpLoss: 3, strGain: 4 }
-        ],
-        rarity: 'uncommon',
-        heroRestriction: 'blood_hunter',
+            { type: EffectType.APPLY_VULNERABLE, value: 2 },
+            { type: EffectType.APPLY_WEAK, value: 1 }
+        ], rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'poison_blade',
+        name: '毒刃',        cost: 1, type: 'skill',
+        description: '施加 3 层流血', color: '#8e44ad',
+        effects: [{ type: EffectType.APPLY_BLEED, value: 3 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'adrenaline',
+        name: '肾上腺素',    cost: 1, type: 'skill',
+        description: '获得 1 点能量，抽 2 张牌', color: '#8e44ad',
+        effects: [
+            { type: EffectType.GAIN_ENERGY, value: 1 },
+            { type: EffectType.DRAW_CARDS, value: 2 }
+        ], rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'tactical_retreat',
+        name: '战术撤退',    cost: 1, type: 'skill',
+        description: '获得 4 点护甲，抽 1 张牌', color: '#8e44ad',
+        effects: [
+            { type: EffectType.GAIN_ARMOR, value: 4 },
+            { type: EffectType.DRAW_CARDS, value: 1 }
+        ], rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'insight',
+        name: '洞察',        cost: 1, type: 'skill',
+        description: '抽 3 张牌', color: '#8e44ad',
+        effects: [{ type: EffectType.DRAW_CARDS, value: 3 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'meditation',
+        name: '冥想',        cost: 1, type: 'skill',
+        description: '获得 1 点能量，抽 3 张牌', color: '#8e44ad',
+        effects: [
+            { type: EffectType.GAIN_ENERGY, value: 1 },
+            { type: EffectType.DRAW_CARDS, value: 3 }
+        ], rarity: 'rare', heroRestriction: null,
+    },
+    {
+        id: 'blood_rage',
+        name: '血怒',        cost: 1, type: 'skill',
+        description: '失去 2 点生命，获得 3 点力量', color: '#8e44ad',
+        effects: [
+            { type: EffectType.LOSE_HP_GAIN_STR, hpLoss: 2, strGain: 3 }
+        ], rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'frenzy',
+        name: '狂暴',        cost: 2, type: 'skill',
+        description: '获得 4 点力量', color: '#8e44ad',
+        effects: [{ type: EffectType.GAIN_STRENGTH, value: 4 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'tactician',
+        name: '战术大师',    cost: 2, type: 'skill',
+        description: '抽 4 张牌', color: '#8e44ad',
+        effects: [{ type: EffectType.DRAW_CARDS, value: 4 }],
+        rarity: 'rare', heroRestriction: null,
+    },
+
+    // ==================== 🩸 血猎者专属 ====================
+    {
+        id: 'blood_fury',
+        name: '血之狂怒',    cost: 1, type: 'skill',
+        description: '失去 3 点生命，获得 4 点力量', color: '#e74c3c',
+        effects: [{ type: EffectType.LOSE_HP_GAIN_STR, hpLoss: 3, strGain: 4 }],
+        rarity: 'uncommon', heroRestriction: 'blood_hunter',
+    },
+    {
+        id: 'bloodthirst',
+        name: '嗜血',        cost: 1, type: 'attack',
+        description: '造成 5 点伤害，回复 3 点生命', color: '#e74c3c',
+        effects: [
+            { type: EffectType.DEAL_DAMAGE, value: 5 },
+            { type: EffectType.HEAL, value: 3 }
+        ], rarity: 'uncommon', heroRestriction: 'blood_hunter',
+    },
+    {
+        id: 'life_drain',
+        name: '生命汲取',    cost: 1, type: 'attack',
+        description: '造成 3 点伤害，回复 3 点生命', color: '#e74c3c',
+        effects: [
+            { type: EffectType.DEAL_DAMAGE, value: 3 },
+            { type: EffectType.HEAL, value: 3 }
+        ], rarity: 'common', heroRestriction: 'blood_hunter',
     },
     {
         id: 'crimson_pact',
-        name: '猩红契约',
-        cost: 0,
-        type: 'skill',
-        description: '失去 2 点生命，抽 3 张牌',
-        color: '#e74c3c',
+        name: '猩红契约',    cost: 0, type: 'skill',
+        description: '失去 2 点生命，抽 3 张牌', color: '#e74c3c',
+        effects: [{ type: EffectType.LOSE_HP_GAIN_STR, hpLoss: 2, strGain: 0, drawCards: 3 }],
+        rarity: 'rare', heroRestriction: 'blood_hunter',
+    },
+    {
+        id: 'vampiric_blade',
+        name: '吸血之刃',    cost: 2, type: 'attack',
+        description: '造成 8 点伤害，回复 4 点生命', color: '#e74c3c',
         effects: [
-            { type: EffectType.LOSE_HP_GAIN_STR, hpLoss: 2, strGain: 0, drawCards: 3 }
-        ],
-        rarity: 'rare',
-        heroRestriction: 'blood_hunter',
+            { type: EffectType.DEAL_DAMAGE, value: 8 },
+            { type: EffectType.HEAL, value: 4 }
+        ], rarity: 'uncommon', heroRestriction: 'blood_hunter',
     },
     {
         id: 'blood_drain',
-        name: '血之汲取',
-        cost: 2,
-        type: 'attack',
-        description: '造成 6 点伤害，回复等同于伤害的生命',
-        color: '#e74c3c',
-        effects: [
-            { type: EffectType.DEAL_DAMAGE, value: 6, lifesteal: true }
-        ],
-        rarity: 'rare',
-        heroRestriction: 'blood_hunter',
+        name: '血之汲取',    cost: 2, type: 'attack',
+        description: '造成 6 点伤害，回复等同于伤害的生命', color: '#e74c3c',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 6, lifesteal: true }],
+        rarity: 'rare', heroRestriction: 'blood_hunter',
+    },
+    {
+        id: 'blood_sacrifice',
+        name: '血祭',        cost: 2, type: 'skill',
+        description: '失去 4 点生命，获得 6 点力量', color: '#e74c3c',
+        effects: [{ type: EffectType.LOSE_HP_GAIN_STR, hpLoss: 4, strGain: 6 }],
+        rarity: 'rare', heroRestriction: 'blood_hunter',
+    },
+    {
+        id: 'blood_pact',
+        name: '血之契约',    cost: 3, type: 'skill',
+        description: '失去 5 点生命，获得 8 点力量', color: '#e74c3c',
+        effects: [{ type: EffectType.LOSE_HP_GAIN_STR, hpLoss: 5, strGain: 8 }],
+        rarity: 'rare', heroRestriction: 'blood_hunter',
     },
 
-    // ========== 影刃专属卡牌 ==========
+    // ==================== 🗡️ 影刃专属 ====================
     {
         id: 'shadow_strike',
-        name: '暗影突袭',
-        cost: 1,
-        type: 'attack',
-        description: '造成 4 点伤害，抽 1 张牌',
-        color: '#2c3e50',
+        name: '暗影突袭',    cost: 1, type: 'attack',
+        description: '造成 4 点伤害，抽 1 张牌', color: '#2c3e50',
         effects: [
             { type: EffectType.DEAL_DAMAGE, value: 4 },
             { type: EffectType.DRAW_CARDS, value: 1 }
-        ],
-        rarity: 'uncommon',
-        heroRestriction: 'shadow_blade',
+        ], rarity: 'uncommon', heroRestriction: 'shadow_blade',
     },
     {
-        id: 'combo',
-        name: '连击',
-        cost: 2,
-        type: 'attack',
-        description: '造成 5 点伤害 2 次',
-        color: '#2c3e50',
+        id: 'weak_point',
+        name: '弱点打击',    cost: 1, type: 'attack',
+        description: '造成 3 点伤害，施加 2 层易伤', color: '#2c3e50',
         effects: [
-            { type: EffectType.DEAL_DAMAGE_TIMES, value: 5, times: 2 }
-        ],
-        rarity: 'uncommon',
-        heroRestriction: 'shadow_blade',
+            { type: EffectType.DEAL_DAMAGE, value: 3 },
+            { type: EffectType.APPLY_VULNERABLE, value: 2 }
+        ], rarity: 'uncommon', heroRestriction: 'shadow_blade',
     },
     {
-        id: 'shadow_step',
-        name: '影步',
-        cost: 0,
-        type: 'skill',
-        description: '获得 2 点能量，抽 1 张牌',
-        color: '#2c3e50',
+        id: 'shadow_evade',
+        name: '暗影闪避',    cost: 1, type: 'skill',
+        description: '获得 3 点护甲，抽 2 张牌', color: '#2c3e50',
         effects: [
-            { type: EffectType.GAIN_ENERGY, value: 2 },
-            { type: EffectType.DRAW_CARDS, value: 1 }
-        ],
-        rarity: 'rare',
-        heroRestriction: 'shadow_blade',
+            { type: EffectType.GAIN_ARMOR, value: 3 },
+            { type: EffectType.DRAW_CARDS, value: 2 }
+        ], rarity: 'uncommon', heroRestriction: 'shadow_blade',
+    },
+    {
+        id: 'smoke_bomb',
+        name: '烟雾弹',      cost: 1, type: 'skill',
+        description: '获得 3 点护甲，施加 1 层虚弱', color: '#2c3e50',
+        effects: [
+            { type: EffectType.GAIN_ARMOR, value: 3 },
+            { type: EffectType.APPLY_WEAK, value: 1 }
+        ], rarity: 'common', heroRestriction: 'shadow_blade',
     },
     {
         id: 'death_mark',
-        name: '死亡标记',
-        cost: 1,
-        type: 'skill',
-        description: '施加 3 层易伤',
-        color: '#2c3e50',
+        name: '死亡标记',    cost: 1, type: 'skill',
+        description: '施加 3 层易伤', color: '#2c3e50',
+        effects: [{ type: EffectType.APPLY_VULNERABLE, value: 3 }],
+        rarity: 'rare', heroRestriction: 'shadow_blade',
+    },
+    {
+        id: 'shadow_step',
+        name: '影步',        cost: 0, type: 'skill',
+        description: '获得 2 点能量，抽 1 张牌', color: '#2c3e50',
         effects: [
-            { type: EffectType.APPLY_VULNERABLE, value: 3 }
-        ],
-        rarity: 'rare',
-        heroRestriction: 'shadow_blade',
+            { type: EffectType.GAIN_ENERGY, value: 2 },
+            { type: EffectType.DRAW_CARDS, value: 1 }
+        ], rarity: 'rare', heroRestriction: 'shadow_blade',
+    },
+    {
+        id: 'combo',
+        name: '连击',        cost: 2, type: 'attack',
+        description: '造成 5 点伤害 2 次', color: '#2c3e50',
+        effects: [{ type: EffectType.DEAL_DAMAGE_TIMES, value: 5, times: 2 }],
+        rarity: 'uncommon', heroRestriction: 'shadow_blade',
+    },
+    {
+        id: 'assassinate',
+        name: '暗杀',        cost: 2, type: 'attack',
+        description: '造成 10 点伤害', color: '#2c3e50',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 10 }],
+        rarity: 'rare', heroRestriction: 'shadow_blade',
     },
 
-    // ========== 圣光猎手专属卡牌 ==========
+    // ==================== ✨ 圣光猎手专属 ====================
     {
         id: 'holy_shield',
-        name: '圣光护盾',
-        cost: 1,
-        type: 'defense',
-        description: '获得 8 点护甲',
-        color: '#f39c12',
-        effects: [
-            { type: EffectType.GAIN_ARMOR, value: 8 }
-        ],
-        rarity: 'uncommon',
-        heroRestriction: 'light_hunter',
-    },
-    {
-        id: 'purifying_light',
-        name: '净化之光',
-        cost: 2,
-        type: 'attack',
-        description: '造成 6 点伤害，获得 5 点护甲',
-        color: '#f39c12',
-        effects: [
-            { type: EffectType.DEAL_DAMAGE, value: 6 },
-            { type: EffectType.GAIN_ARMOR, value: 5 }
-        ],
-        rarity: 'uncommon',
-        heroRestriction: 'light_hunter',
+        name: '圣光护盾',    cost: 1, type: 'defense',
+        description: '获得 8 点护甲', color: '#f39c12',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 8 }],
+        rarity: 'uncommon', heroRestriction: 'light_hunter',
     },
     {
         id: 'divine_blessing',
-        name: '神圣祝福',
-        cost: 1,
-        type: 'skill',
-        description: '回复 8 点生命',
-        color: '#f39c12',
+        name: '神圣祝福',    cost: 1, type: 'skill',
+        description: '回复 8 点生命', color: '#f39c12',
+        effects: [{ type: EffectType.HEAL, value: 8 }],
+        rarity: 'rare', heroRestriction: 'light_hunter',
+    },
+    {
+        id: 'smite',
+        name: '惩击',        cost: 1, type: 'attack',
+        description: '造成 8 点伤害', color: '#f39c12',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 8 }],
+        rarity: 'uncommon', heroRestriction: 'light_hunter',
+    },
+    {
+        id: 'purifying_light',
+        name: '净化之光',    cost: 2, type: 'attack',
+        description: '造成 6 点伤害，获得 5 点护甲', color: '#f39c12',
         effects: [
-            { type: EffectType.HEAL, value: 8 }
-        ],
-        rarity: 'rare',
-        heroRestriction: 'light_hunter',
+            { type: EffectType.DEAL_DAMAGE, value: 6 },
+            { type: EffectType.GAIN_ARMOR, value: 5 }
+        ], rarity: 'uncommon', heroRestriction: 'light_hunter',
+    },
+    {
+        id: 'holy_heal',
+        name: '圣疗',        cost: 2, type: 'skill',
+        description: '回复 12 点生命', color: '#f39c12',
+        effects: [{ type: EffectType.HEAL, value: 12 }],
+        rarity: 'rare', heroRestriction: 'light_hunter',
+    },
+    {
+        id: 'holy_shield_greater',
+        name: '圣光之盾',    cost: 2, type: 'defense',
+        description: '获得 10 点护甲，回复 4 点生命', color: '#f39c12',
+        effects: [
+            { type: EffectType.GAIN_ARMOR, value: 10 },
+            { type: EffectType.HEAL, value: 4 }
+        ], rarity: 'rare', heroRestriction: 'light_hunter',
+    },
+    {
+        id: 'holy_fire',
+        name: '神圣之火',    cost: 2, type: 'attack',
+        description: '造成 8 点伤害，获得 4 点护甲', color: '#f39c12',
+        effects: [
+            { type: EffectType.DEAL_DAMAGE, value: 8 },
+            { type: EffectType.GAIN_ARMOR, value: 4 }
+        ], rarity: 'uncommon', heroRestriction: 'light_hunter',
     },
     {
         id: 'radiant_burst',
-        name: '圣光爆发',
-        cost: 3,
-        type: 'attack',
-        description: '造成 14 点伤害，回复 6 点生命',
-        color: '#f39c12',
+        name: '圣光爆发',    cost: 3, type: 'attack',
+        description: '造成 14 点伤害，回复 6 点生命', color: '#f39c12',
         effects: [
             { type: EffectType.DEAL_DAMAGE, value: 14 },
             { type: EffectType.HEAL, value: 6 }
-        ],
-        rarity: 'rare',
-        heroRestriction: 'light_hunter',
+        ], rarity: 'rare', heroRestriction: 'light_hunter',
     },
-];
+    // ==================== 🔧 装备类（通用） ====================
+    {
+        id: 'holy_sword',
+        name: '圣光长剑',    cost: 2, type: 'equipment',
+        description: '装备：攻击力 +2，耐久 3 回合', color: '#f1c40f',
+        effects: [{ type: EffectType.EQUIP, equipType: 'weapon', effect: 'strength', value: 2, durability: 3 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'frost_barrier',
+        name: '寒冰屏障',    cost: 2, type: 'equipment',
+        description: '装备：免疫伤害，耐久 2 回合', color: '#3498db',
+        effects: [{ type: EffectType.EQUIP, equipType: 'armor', effect: 'immune', durability: 2 }],
+        rarity: 'rare', heroRestriction: null,
+    },
+    {
+        id: 'vine_armor',
+        name: '藤甲盔',      cost: 2, type: 'equipment',
+        description: '装备：受伤减半，耐久 3 回合', color: '#27ae60',
+        effects: [{ type: EffectType.EQUIP, equipType: 'armor', effect: 'damageHalved', durability: 3 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'spiked_shield',
+        name: '尖刺盾牌',    cost: 1, type: 'equipment',
+        description: '装备：荆棘 +2，耐久 3 回合', color: '#e67e22',
+        effects: [{ type: EffectType.EQUIP, equipType: 'armor', effect: 'thorns', value: 2, durability: 3 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'energy_amulet',
+        name: '能量护符',    cost: 1, type: 'equipment',
+        description: '装备：每回合 +1 能量，耐久 3 回合', color: '#9b59b6',
+        effects: [{ type: EffectType.EQUIP, equipType: 'accessory', effect: 'energyPerTurn', value: 1, durability: 3 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'berserker_axe',
+        name: '狂战士之斧',  cost: 3, type: 'equipment',
+        description: '装备：攻击力 +4，耐久 3 回合', color: '#e74c3c',
+        effects: [{ type: EffectType.EQUIP, equipType: 'weapon', effect: 'strength', value: 4, durability: 3 }],
+        rarity: 'rare', heroRestriction: null,
+    },];
 
 // ===================== 卡牌库接口 =====================
 const CardLibrary = {

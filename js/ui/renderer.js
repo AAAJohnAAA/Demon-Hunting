@@ -223,17 +223,17 @@ const UI = {
 
     /** 进度条：当前等级 + 即将挑战的魔兽 */
     _renderProgressBar() {
-        const round = Storage.getRoundProgress();
-        const hasProgress = round && round.order && round.order.length > 0 && round.index < round.order.length;
+        const order = GameState.roundMonsterOrder;
+        const index = GameState.roundMonsterIndex;
+        const hasProgress = order && order.length > 0 && index < order.length;
 
         let progressHTML = '';
         if (hasProgress) {
-            const nextMonsterId = round.order[round.index];
+            const nextMonsterId = order[index];
             const nextMonster = MonsterLibrary.getMonster(nextMonsterId);
-            const defeated = round.defeated ? round.defeated.length : 0;
             progressHTML = `
                 <div class="progress-detail">
-                    <span>⚔️ 进度：第 <strong>${round.index + 1}/${round.order.length}</strong> 只</span>
+                    <span>⚔️ 进度：第 <strong>${index + 1}/${order.length}</strong> 只</span>
                     <span class="progress-monster">🐺 即将挑战：${nextMonster.icon} ${nextMonster.name}</span>
                 </div>
             `;
@@ -401,6 +401,7 @@ const UI = {
                                     📦 抽牌堆: ${GameState.drawPile.length} | 🗑️ 弃牌堆: ${GameState.discardPile.length}
                                 </div>
                             </div>
+                            ${this._renderEquipment()}
                             <div class="hero-actions">
                                 <button class="btn-skill" id="btn-hero-skill" 
                                     ${GameState.heroSkillUsed ? 'disabled' : ''}
@@ -500,8 +501,35 @@ const UI = {
         `;
     },
 
+    /** 渲染装备区 */
+    _renderEquipment() {
+        const eqs = GameState.hero.equipment || [];
+        if (eqs.length === 0) return '';
+        return `
+            <div class="equipment-zone">
+                ${eqs.map(eq => `
+                    <div class="equipment-icon" style="border-color: ${eq.color};" title="${eq.name}：${this._eqDesc(eq)} 剩余 ${eq.durability}/${eq.maxDurability} 回合">
+                        <span class="eq-icon">${eq.icon}</span>
+                        <span class="eq-durability">${eq.durability}</span>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+    },
+
+    _eqDesc(eq) {
+        const map = {
+            strength: `攻击力 +${eq.value}`,
+            immune: '免疫伤害',
+            damageHalved: '受伤减半',
+            thorns: `荆棘 +${eq.value}`,
+            energyPerTurn: `每回合 +${eq.value} 能量`,
+        };
+        return map[eq.effect] || eq.effect;
+    },
+
     _typeLabel(type) {
-        const map = { attack: '⚔️ 攻击', defense: '🛡️ 防御', skill: '✨ 技能' };
+        const map = { attack: '⚔️ 攻击', defense: '🛡️ 防御', skill: '✨ 技能', equipment: '🔧 装备' };
         return map[type] || type;
     },
 
@@ -567,22 +595,27 @@ const UI = {
     // ========== 组牌界面 ==========
 
     _renderDeckBuild(app) {
-        const availableCards = CardLibrary.getCardsForHero(GameState.heroId);
+        const allCards = CardLibrary.getAllCards();
         // selected counts: { cardId: count }
         const selected = {};
         let totalSelected = 0;
 
+        const isAvailable = (card) => !card.heroRestriction || card.heroRestriction === GameState.heroId;
+
         const renderContent = () => {
-            const gridHTML = availableCards.map(c => {
+            const gridHTML = allCards.map(c => {
                 const count = selected[c.id] || 0;
+                const avail = isAvailable(c);
                 return `
-                    <div class="deck-build-card ${count > 0 ? 'selected' : ''}" data-card-id="${c.id}"
-                         style="border-color: ${c.color};">
+                    <div class="deck-build-card ${count > 0 ? 'selected' : ''} ${!avail ? 'restricted' : ''}" data-card-id="${c.id}"
+                         style="border-color: ${c.color};"
+                         title="${!avail ? '该卡牌为其他英雄专属' : ''}">
                         <div class="card-cost">⚡${c.cost}</div>
                         <div class="card-name" style="color: ${c.color};">${c.name}</div>
                         <div class="card-type">${this._typeLabel(c.type)}</div>
                         <div class="card-desc">${c.description}</div>
-                        <div class="select-count">${count > 0 ? '✅ ×' + count : '左键添加'}</div>
+                        ${!avail ? '<div class="restricted-tag">🔒 专属</div>' : ''}
+                        <div class="select-count">${count > 0 ? '✅ ×' + count : (!avail ? '' : '左键添加')}</div>
                     </div>
                 `;
             }).join('');
@@ -611,22 +644,32 @@ const UI = {
         const bindEvents = () => {
             app.querySelectorAll('.deck-build-card').forEach(cardEl => {
                 cardEl.addEventListener('click', (e) => {
+                    if (e.currentTarget.classList.contains('restricted')) return;
                     const cardId = e.currentTarget.dataset.cardId;
                     const cur = selected[cardId] || 0;
                     if (cur >= 2 || totalSelected >= 20) return;
                     selected[cardId] = cur + 1;
                     totalSelected++;
+                    const grid = app.querySelector('.build-grid');
+                    const scrollTop = grid ? grid.scrollTop : 0;
                     app.innerHTML = renderContent();
+                    const newGrid = app.querySelector('.build-grid');
+                    if (newGrid) newGrid.scrollTop = scrollTop;
                     bindEvents();
                 });
                 cardEl.addEventListener('contextmenu', (e) => {
                     e.preventDefault();
+                    if (e.currentTarget.classList.contains('restricted')) return;
                     const cardId = e.currentTarget.dataset.cardId;
                     if (selected[cardId]) {
                         selected[cardId]--;
                         totalSelected--;
                         if (!selected[cardId]) delete selected[cardId];
+                        const grid = app.querySelector('.build-grid');
+                        const scrollTop = grid ? grid.scrollTop : 0;
                         app.innerHTML = renderContent();
+                        const newGrid = app.querySelector('.build-grid');
+                        if (newGrid) newGrid.scrollTop = scrollTop;
                         bindEvents();
                     }
                 });
@@ -749,23 +792,28 @@ const UI = {
     // ========== 重组牌组界面（每轮结束后） ==========
 
     _renderDeckRebuild(app) {
-        const availableCards = CardLibrary.getCardsForHero(GameState.heroId);
+        const allCards = CardLibrary.getAllCards();
         const selected = {};
         let totalSelected = 0;
 
+        const isAvailable = (card) => !card.heroRestriction || card.heroRestriction === GameState.heroId;
+
         const renderContent = () => {
-            const gridHTML = availableCards.map(c => {
+            const gridHTML = allCards.map(c => {
                 const count = selected[c.id] || 0;
                 const upgLv = GameState.cardUpgrades[c.id] || 0;
                 const displayDesc = CardLibrary.getUpgradedDescription(c, upgLv);
+                const avail = isAvailable(c);
                 return `
-                    <div class="deck-build-card ${count > 0 ? 'selected' : ''}" data-card-id="${c.id}"
-                         style="border-color: ${c.color};">
+                    <div class="deck-build-card ${count > 0 ? 'selected' : ''} ${!avail ? 'restricted' : ''}" data-card-id="${c.id}"
+                         style="border-color: ${c.color};"
+                         title="${!avail ? '该卡牌为其他英雄专属' : ''}">
                         <div class="card-cost">⚡${c.cost}</div>
                         <div class="card-name" style="color: ${c.color};">${c.name}</div>
                         <div class="card-desc"${upgLv > 0 ? ' style="color:#2ecc71;"' : ''}>${displayDesc}</div>
                         ${upgLv > 0 ? `<div class="upgrade-badge">已升级 ${upgLv} 次</div>` : ''}
-                        <div class="select-count">${count > 0 ? '✅ ×' + count : '左键添加'}</div>
+                        ${!avail ? '<div class="restricted-tag">🔒 专属</div>' : ''}
+                        <div class="select-count">${count > 0 ? '✅ ×' + count : (!avail ? '' : '左键添加')}</div>
                     </div>
                 `;
             }).join('');
@@ -795,22 +843,32 @@ const UI = {
         const bindEvents = () => {
             app.querySelectorAll('.deck-build-card').forEach(cardEl => {
                 cardEl.addEventListener('click', (e) => {
+                    if (e.currentTarget.classList.contains('restricted')) return;
                     const cardId = e.currentTarget.dataset.cardId;
                     const cur = selected[cardId] || 0;
                     if (cur >= 2 || totalSelected >= 20) return;
                     selected[cardId] = cur + 1;
                     totalSelected++;
+                    const grid = app.querySelector('.build-grid');
+                    const st = grid ? grid.scrollTop : 0;
                     app.innerHTML = renderContent();
+                    const ng = app.querySelector('.build-grid');
+                    if (ng) ng.scrollTop = st;
                     bindEvents();
                 });
                 cardEl.addEventListener('contextmenu', (e) => {
                     e.preventDefault();
+                    if (e.currentTarget.classList.contains('restricted')) return;
                     const cardId = e.currentTarget.dataset.cardId;
                     if (selected[cardId]) {
                         selected[cardId]--;
                         totalSelected--;
                         if (!selected[cardId]) delete selected[cardId];
+                        const grid = app.querySelector('.build-grid');
+                        const st = grid ? grid.scrollTop : 0;
                         app.innerHTML = renderContent();
+                        const ng = app.querySelector('.build-grid');
+                        if (ng) ng.scrollTop = st;
                         bindEvents();
                     }
                 });
