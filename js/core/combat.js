@@ -426,6 +426,7 @@ const CombatEngine = {
 
             // 目标已死则跳过
             if (targetEntity.hp <= 0) continue;
+            let rem = dmg;
             if (targetEntity.armor > 0) {
                 const blocked = Math.min(targetEntity.armor, rem);
                 targetEntity.armor -= blocked;
