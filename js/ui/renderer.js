@@ -369,9 +369,8 @@ const UI = {
                         <button class="btn-return" id="btn-return-battle" title="放弃本场战斗">🏠 返回</button>
                     </div>
 
-                    <!-- 上方：魔兽 + 怪物随从 -->
+                    <!-- 上方：魔兽 -->
                     <div class="monster-zone">
-                        ${this._renderMonsterMinion(0)}
                         <div class="monster-card${GameState.targeting ? ' targetable' : ''}" style="border-color: ${monster.color};" data-target="-1">
                             <div class="monster-icon">${monster.icon}</div>
                             <div class="monster-info">
@@ -391,7 +390,6 @@ const UI = {
                                 </div>
                             </div>
                         </div>
-                        ${this._renderMonsterMinion(1)}
                     </div>
 
                     <!-- 中间：随从对战区 -->
@@ -497,33 +495,6 @@ const UI = {
                 </div>
             `;
         }).join('');
-    },
-
-    /** 渲染怪物随从（上方紧凑版，仅显示2个） */
-    _renderMonsterMinion(index) {
-        const minions = GameState.monsterMinions || [];
-        const m = minions[index];
-        if (!m) return '<div class="minion-slot empty"></div>';
-        const targeting = GameState.targeting;
-        const isTarget = targeting ? ' targetable' : '';
-        return `
-            <div class="minion-card ${isTarget}" style="border-color: ${m.color};" data-target="${index}">
-                ${m.taunt ? '<div class="taunt-badge" title="嘲讽：必须先攻击此随从">🛡️</div>' : ''}
-                <div class="minion-icon">${m.icon}</div>
-                <div class="minion-name">${m.name}</div>
-                <div class="hp-bar-container small">
-                    <div class="hp-bar" style="width:${Math.max(0, m.hp / m.maxHp * 100)}%; background: ${m.color};"></div>
-                    <span class="hp-text">❤️ ${Math.max(0, m.hp)}/${m.maxHp}</span>
-                </div>
-                <div class="minion-status">
-                    ${m.armor > 0 ? `<span class="status armor">🛡️${m.armor}</span>` : ''}
-                    ${m.strength > 0 ? `<span class="status strength">💪${m.strength}</span>` : ''}
-                    ${m.weak > 0 ? `<span class="status debuff">😵${m.weak}</span>` : ''}
-                    ${m.vulnerable > 0 ? `<span class="status debuff">🎯${m.vulnerable}</span>` : ''}
-                    ${m.bleed > 0 ? `<span class="status debuff">🩸${m.bleed}</span>` : ''}
-                </div>
-            </div>
-        `;
     },
 
     /** 渲染怪物随从槽位（中间随从区） */

@@ -727,15 +727,6 @@ button:disabled {
 }
 
 /* 随从 */
-.minion-slot {
-    width: 100px;
-    height: 90px;
-    flex-shrink: 0;
-}
-
-.minion-slot.empty {
-    display: none;
-}
 
 .minion-card {
     width: 100px;
