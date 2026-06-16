@@ -376,7 +376,7 @@ const UI = {
                             <div class="monster-info">
                                 <div class="monster-name">${monster.name}</div>
                                 <div class="hp-bar-container">
-                                    <div class="hp-bar-wrap"><div class="hp-bar monster-hp-bar" style="width:${Math.max(0, monster.hp / monster.maxHp * 100)}%; background: ${monster.color};"></div></div>
+                                    <div class="hp-bar monster-hp-bar" style="width:${Math.max(0, monster.hp / monster.maxHp * 100)}%; background: ${monster.color};"></div>
                                     <span class="hp-text">❤️ ${Math.max(0, monster.hp)}/${monster.maxHp}</span>
                                 </div>
                                 <div class="status-icons">
@@ -423,7 +423,7 @@ const UI = {
                             <div class="hero-battle-info">
                                 <span class="hero-battle-name">${heroDef.icon} ${heroDef.name}</span>
                                 <div class="hp-bar-container small">
-                                    <div class="hp-bar-wrap"><div class="hp-bar hero-hp-bar" style="width:${Math.max(0, hero.hp / hero.maxHp * 100)}%;"></div></div>
+                                    <div class="hp-bar hero-hp-bar" style="width:${Math.max(0, hero.hp / hero.maxHp * 100)}%;"></div>
                                     <span class="hp-text">❤️ ${Math.max(0, hero.hp)}/${hero.maxHp}</span>
                                 </div>
                                 <div class="status-icons">

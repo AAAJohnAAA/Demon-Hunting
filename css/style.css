@@ -1084,22 +1084,15 @@ button:disabled {
 
 /* HP 条 */
 .hp-bar-container {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-}
-
-.hp-bar-container .hp-bar-wrap {
-    flex: 1;
+    position: relative;
     background: #333;
     border-radius: 8px;
     height: 22px;
     overflow: hidden;
-    min-width: 60px;
+    margin-bottom: 6px;
 }
 
-.hp-bar-container.small .hp-bar-wrap {
+.hp-bar-container.small {
     height: 16px;
 }
 
@@ -1109,12 +1102,24 @@ button:disabled {
     transition: width 0.4s ease;
 }
 
+.hero-hp-bar {
+    background: linear-gradient(90deg, #e74c3c, #2ecc71);
+}
+
+.monster-hp-bar {
+    background: linear-gradient(90deg, #c0392b, #e74c3c);
+}
+
 .hp-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
     font-size: 12px;
     font-weight: bold;
     white-space: nowrap;
     text-shadow: 0 0 4px rgba(0,0,0,0.8);
-    flex-shrink: 0;
+    pointer-events: none;
 }
 
 /* 状态图标 */
