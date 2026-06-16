@@ -787,11 +787,23 @@ const UI = {
             } else if (anim.targetType === 'monsterMinion') {
                 const targetSlots = document.querySelectorAll('.monster-minion-row .minion-slot-battle');
                 targetEl = targetSlots[anim.targetIndex];
+            } else if (anim.targetType === 'playerMinion') {
+                const targetSlots = document.querySelectorAll('.player-minion-row .minion-slot-battle');
+                targetEl = targetSlots[anim.targetIndex];
             }
             if (!targetEl) {
                 setTimeout(() => playNext(index + 1), 50);
                 return;
             }
+
+            // 解析目标HP信息（用于动画中更新HP条）
+            let targetMaxHp = 100, targetCurHp = 0;
+            const hpText = targetEl.querySelector('.hp-text');
+            if (hpText) {
+                const match = hpText.textContent.match(/(\d+)\/(\d+)/);
+                if (match) { targetCurHp = parseInt(match[1]); targetMaxHp = parseInt(match[2]); }
+            }
+            const newHp = Math.max(0, targetCurHp - anim.damage);
 
             const aRect = attackerEl.getBoundingClientRect();
             const tRect = targetEl.getBoundingClientRect();
@@ -819,12 +831,17 @@ const UI = {
                 clone.style.transform = 'scale(1.15)';
             });
 
-            // 撞击闪烁
+            // 撞击闪烁 + 更新HP
             setTimeout(() => {
                 targetEl.style.transition = 'background 0.15s';
                 targetEl.style.background = anim.killed ? '#e74c3c' : '#f39c12';
                 // 伤害数字
                 this._showDamageNumber(targetEl, anim.damage);
+                // 同步更新HP条
+                const hpBar = targetEl.querySelector('.hp-bar, .hp-bar-micro div');
+                const hpTextEl = targetEl.querySelector('.hp-text, .hp-text-sm');
+                if (hpBar) hpBar.style.width = Math.max(0, newHp / targetMaxHp * 100) + '%';
+                if (hpTextEl) hpTextEl.textContent = `❤️ ${newHp}/${targetMaxHp}`;
             }, DURATION);
 
             // 飞回

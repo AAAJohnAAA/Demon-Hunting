@@ -396,9 +396,10 @@ const CombatEngine = {
         // 减少怪物身上的 debuff 层数
         this._tickDebuffs(monster);
 
-        // 随从攻击
+        // 随从攻击（优先攻击玩家嘲讽随从）
         const minions = state.monsterMinions || [];
         state._minionAttackAnims = state._minionAttackAnims || [];
+        const playerTaunts = (state.playerMinions || []).filter(m => m.taunt && m.hp > 0);
         for (let mi = 0; mi < minions.length; mi++) {
             const m = minions[mi];
             let dmg = m.damage;
@@ -409,18 +410,33 @@ const CombatEngine = {
             }
             const halvedM = (hero.equipment || []).some(eq => eq.effect === 'damageHalved');
             if (halvedM) dmg = Math.ceil(dmg / 2);
+
+            // 有玩家嘲讽随从时攻击嘲讽随从
+            let targetEntity, targetType, targetIndex;
+            if (playerTaunts.length > 0) {
+                targetEntity = playerTaunts[0];
+                targetType = 'playerMinion';
+                targetIndex = state.playerMinions.indexOf(targetEntity);
+            } else {
+                targetEntity = hero;
+                targetType = 'hero';
+                targetIndex = -1;
+            }
+
             let rem = dmg;
-            if (hero.armor > 0) {
-                const blocked = Math.min(hero.armor, rem);
-                hero.armor -= blocked;
+            if (targetEntity.armor > 0) {
+                const blocked = Math.min(targetEntity.armor, rem);
+                targetEntity.armor -= blocked;
                 rem -= blocked;
             }
-            if (rem > 0) hero.hp -= rem;
-            log.push(`🐾 ${m.name} 攻击，造成 ${dmg} 点伤害`);
+            if (rem > 0) targetEntity.hp -= rem;
+            const targetName = targetType === 'hero' ? '英雄' : targetEntity.name;
+            log.push(`🐾 ${m.name} 攻击${targetName}，造成 ${dmg} 点伤害`);
             state._minionAttackAnims.push({
                 attackerSide: 'monster', attackerIndex: mi,
-                targetType: 'hero', damage: dmg,
-                killed: hero.hp <= 0,
+                targetType: targetType, targetIndex: targetIndex,
+                damage: dmg,
+                killed: targetEntity.hp <= 0,
             });
         }
 
