@@ -390,6 +390,13 @@ const UI = {
                                 </div>
                             </div>
                         </div>
+                        ${GameState.lastMonsterAction ? `
+                        <div class="monster-action-card" style="border-color: ${GameState.lastMonsterAction.color || monster.color};">
+                            <div class="monster-action-icon">${this._actionIcon(GameState.lastMonsterAction)}</div>
+                            <div class="monster-action-name">${GameState.lastMonsterAction.name}</div>
+                            <div class="monster-action-desc">${GameState.lastMonsterAction.description}</div>
+                        </div>
+                        ` : ''}
                     </div>
 
                     <!-- 中间：随从对战区 -->
@@ -568,6 +575,19 @@ const UI = {
     _typeLabel(type) {
         const map = { attack: '⚔️ 攻击', defense: '🛡️ 防御', skill: '✨ 技能', equipment: '🔧 装备' };
         return map[type] || type;
+    },
+
+    _actionIcon(action) {
+        const desc = (action.description || '').toLowerCase();
+        if (desc.includes('伤害')) return '⚔️';
+        if (desc.includes('护甲')) return '🛡️';
+        if (desc.includes('力量')) return '💪';
+        if (desc.includes('流血')) return '🩸';
+        if (desc.includes('虚弱')) return '😵';
+        if (desc.includes('易伤')) return '🎯';
+        if (desc.includes('回复') || desc.includes('生命')) return '💚';
+        if (desc.includes('召唤')) return '🐾';
+        return '🐺';
     },
 
     /** 绑定战斗事件 */

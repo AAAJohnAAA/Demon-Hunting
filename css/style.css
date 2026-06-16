@@ -694,11 +694,11 @@ button:disabled {
 /* 魔兽区域（上方） */
 .monster-zone {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
     padding: 16px 20px;
     flex-shrink: 0;
-    gap: 12px;
+    gap: 16px;
 }
 
 .monster-card {
@@ -709,7 +709,43 @@ button:disabled {
     display: flex;
     align-items: center;
     gap: 20px;
-    min-width: 340px;
+    flex-shrink: 0;
+}
+
+/* 魔兽行动卡（右侧延时显示） */
+.monster-action-card {
+    background: #111;
+    border: 2px solid #555;
+    border-radius: 10px;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 160px;
+    max-width: 220px;
+    animation: actionSlideIn 0.4s ease-out;
+}
+
+@keyframes actionSlideIn {
+    from { opacity: 0; transform: translateX(-20px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+.monster-action-icon {
+    font-size: 28px;
+    flex-shrink: 0;
+}
+
+.monster-action-name {
+    font-size: 15px;
+    font-weight: bold;
+    color: #e0e0e0;
+    margin-bottom: 2px;
+}
+
+.monster-action-desc {
+    font-size: 11px;
+    color: #999;
 }
 
 .monster-icon {
