@@ -686,11 +686,12 @@ const UI = {
         const endTurnBtn = document.getElementById('btn-end-turn');
         if (endTurnBtn) {
             endTurnBtn.addEventListener('click', () => {
+                // 立即禁用防止重复点击（render会重建DOM）
+                endTurnBtn.disabled = true;
                 GameState.endPlayerTurn();
                 this.render();
                 // 动画系统会处理新回合开始
                 if (GameState._needsNewTurn && !GameState._minionAttackAnims) {
-                    endTurnBtn.disabled = true;
                     setTimeout(() => {
                         if (GameState.currentScreen === 'battle' && GameState._needsNewTurn) {
                             GameState.startNewTurn();
@@ -727,7 +728,7 @@ const UI = {
         if (!anims || anims.length === 0) return;
         GameState._minionAttackAnims = [];
 
-        // 禁用按钮防止动画期间操作
+        // 禁用按钮防止动画期间操作（重新查询，render可能已重建DOM）
         const endTurnBtn = document.getElementById('btn-end-turn');
         if (endTurnBtn) endTurnBtn.disabled = true;
 
@@ -736,7 +737,8 @@ const UI = {
         const playNext = (index) => {
             if (index >= anims.length) {
                 // 动画全部完成，清理并处理回合结束
-                if (endTurnBtn) endTurnBtn.disabled = false;
+                const btn = document.getElementById('btn-end-turn');
+                if (btn) btn.disabled = false;
                 GameState._minionAttackAnims = null;
                 // 延迟判定：胜负或新回合
                 GameState.finishTurnAfterAnim();
