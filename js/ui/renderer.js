@@ -735,9 +735,11 @@ const UI = {
 
         const playNext = (index) => {
             if (index >= anims.length) {
-                // 动画全部完成，清理并重绘
+                // 动画全部完成，清理并处理回合结束
                 if (endTurnBtn) endTurnBtn.disabled = false;
                 GameState._minionAttackAnims = null;
+                // 延迟判定：胜负或新回合
+                GameState.finishTurnAfterAnim();
                 this.render();
                 if (GameState._needsNewTurn) {
                     setTimeout(() => {

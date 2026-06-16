@@ -296,6 +296,21 @@ const GameState = {
             this.lastMonsterAction = { name: skill.name, color: this.monster.color, description: skill.description };
         }
         const result = CombatEngine.checkBattleEnd(this);
+        // 若有攻击动画，延迟判定到动画结束后
+        if (this._minionAttackAnims && this._minionAttackAnims.length > 0) {
+            this._pendingBattleResult = result;
+        } else {
+            if (result === 'win') this._onVictory();
+            else if (result === 'lose') this._onDefeat();
+            else this._needsNewTurn = true;
+        }
+    },
+
+    /** 动画完成后处理回合结束结果 */
+    finishTurnAfterAnim() {
+        this._minionAttackAnims = null;
+        const result = this._pendingBattleResult;
+        this._pendingBattleResult = null;
         if (result === 'win') this._onVictory();
         else if (result === 'lose') this._onDefeat();
         else this._needsNewTurn = true;
