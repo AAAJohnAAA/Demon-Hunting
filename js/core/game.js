@@ -32,7 +32,9 @@ const GameState = {
     playedCardsThisTurn: [],
     lastMonsterAction: null,
     _needsNewTurn: false,
-    minions: [],
+    minions: [],            // 旧字段，保留兼容（怪物随从）
+    monsterMinions: [],     // 怪物方随从（上限5）
+    playerMinions: [],      // 玩家方随从（上限5）
     targeting: null,  // { cardId } 正在选择目标
 
     /** 初始化游戏 */
@@ -185,6 +187,8 @@ const GameState = {
         this.playedCardsThisTurn = [];
         this.lastMonsterAction = null;
         this._needsNewTurn = false;
+        this.monsterMinions = [];
+        this.playerMinions = [];
         this.minions = [];
         if (this.hero) {
             this.hero.armor = 0; this.hero.strength = 0;
@@ -236,7 +240,7 @@ const GameState = {
         // AOE牌：对所有敌方施放
         if (card.noTarget) {
             CombatEngine.playCard(this, card, -1); // 主怪物
-            const mins = this.minions || [];
+            const mins = this.monsterMinions || [];
             for (let i = mins.length - 1; i >= 0; i--) {
                 CombatEngine.playCard(this, card, i);
             }

@@ -38,6 +38,9 @@ const EffectType = Object.freeze({
 
     // 装备类
     EQUIP:             'equip',             // 装备武器/护具
+
+    // 随从类
+    SUMMON_MINION:     'summonMinion',      // 召唤随从
 });
 
 // ===================== 所有卡牌注册表 =====================
@@ -705,7 +708,66 @@ const ALL_CARDS = [
         description: '装备：攻击力 +4，耐久 3 回合', color: '#e74c3c',
         effects: [{ type: EffectType.EQUIP, equipType: 'weapon', effect: 'strength', value: 4, durability: 3 }],
         rarity: 'rare', heroRestriction: null,
-    },];
+    },
+
+    // ==================== 🐾 随从类（召唤随从助战） ====================
+    {
+        id: 'summon_spirit_wolf',
+        name: '召唤灵狼',    cost: 1, type: 'skill',
+        description: '召唤一只灵狼（8HP，3攻）', color: '#7f8c8d',
+        effects: [{ type: EffectType.SUMMON_MINION, minionId: 'spirit_wolf' }],
+        rarity: 'common', heroRestriction: null, noTarget: true,
+    },
+    {
+        id: 'summon_stone_golem',
+        name: '召唤石魔像',  cost: 2, type: 'skill',
+        description: '召唤石魔像（14HP，2攻，嘲讽）', color: '#95a5a6',
+        effects: [{ type: EffectType.SUMMON_MINION, minionId: 'stone_golem' }],
+        rarity: 'common', heroRestriction: null, noTarget: true,
+    },
+    {
+        id: 'summon_fire_elemental',
+        name: '召唤火元素',  cost: 2, type: 'skill',
+        description: '召唤火元素（6HP，6攻）', color: '#d35400',
+        effects: [{ type: EffectType.SUMMON_MINION, minionId: 'fire_elemental' }],
+        rarity: 'uncommon', heroRestriction: null, noTarget: true,
+    },
+    {
+        id: 'summon_phantom',
+        name: '召唤幻影',    cost: 3, type: 'skill',
+        description: '召唤幻影刺客（5HP，8攻）', color: '#8e44ad',
+        effects: [{ type: EffectType.SUMMON_MINION, minionId: 'phantom' }],
+        rarity: 'uncommon', heroRestriction: null, noTarget: true,
+    },
+    {
+        id: 'summon_guardian',
+        name: '召唤守护者',  cost: 3, type: 'skill',
+        description: '召唤守护者（16HP，1攻，嘲讽）', color: '#2980b9',
+        effects: [{ type: EffectType.SUMMON_MINION, minionId: 'guardian' }],
+        rarity: 'rare', heroRestriction: null, noTarget: true,
+    },
+    {
+        id: 'summon_blood_beast',
+        name: '召唤血兽',    cost: 3, type: 'skill',
+        description: '召唤血兽（10HP，5攻，吸血）', color: '#c0392b',
+        effects: [{ type: EffectType.SUMMON_MINION, minionId: 'blood_beast' }],
+        rarity: 'rare', heroRestriction: 'blood_hunter', noTarget: true,
+    },
+    {
+        id: 'summon_shadow_stalker',
+        name: '暗影召唤',    cost: 3, type: 'skill',
+        description: '召唤暗影潜行者（7HP，7攻）', color: '#2c3e50',
+        effects: [{ type: EffectType.SUMMON_MINION, minionId: 'shadow_stalker' }],
+        rarity: 'rare', heroRestriction: 'shadow_blade', noTarget: true,
+    },
+    {
+        id: 'summon_light_warden',
+        name: '圣光召唤',    cost: 3, type: 'skill',
+        description: '召唤圣光守卫（12HP，3攻，嘲讽+回合末回复）', color: '#f1c40f',
+        effects: [{ type: EffectType.SUMMON_MINION, minionId: 'light_warden' }],
+        rarity: 'rare', heroRestriction: 'light_hunter', noTarget: true,
+    },
+];
 
 // ===================== 卡牌库接口 =====================
 const CardLibrary = {

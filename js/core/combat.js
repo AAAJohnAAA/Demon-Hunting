@@ -17,9 +17,10 @@ const CombatEngine = {
         const log = state.battleLog;
         const hero = state.hero;
         const monster = state.monster;
-        const minions = state.minions || [];
+        const minions = state.monsterMinions || [];
+        const playerMins = state.playerMinions || [];
 
-        // 解析目标：-1=主怪物, 0/1=随从索引
+        // 解析目标：-1=主怪物, 0~4=怪物随从, 100~104=玩家随从（己方buff目标）
         const getTarget = () => {
             if (targetIndex === undefined || targetIndex === -1 || targetIndex >= minions.length) return monster;
             return minions[targetIndex];
@@ -65,7 +66,7 @@ const CombatEngine = {
                 case EffectType.DEAL_DAMAGE_ALL:
                     // 对所有敌方造成伤害
                     this._dealDamage(state, boostedEffect, card, -1); // 主怪物
-                    const mins = state.minions || [];
+                    const mins = state.monsterMinions || [];
                     for (let i = mins.length - 1; i >= 0; i--) {
                         this._dealDamage(state, boostedEffect, card, i);
                     }
@@ -166,6 +167,26 @@ const CombatEngine = {
                     log.push(`🔧 装备了【${card.name}】（${boostedEffect.equipType === 'weapon' ? '武器' : '护具'}，耐久 ${boostedEffect.durability}）`);
                     break;
 
+                case EffectType.SUMMON_MINION:
+                    state.playerMinions = state.playerMinions || [];
+                    if (state.playerMinions.length >= 5) {
+                        log.push('⚠️ 玩家随从已满（最多5个），无法召唤');
+                    } else {
+                        const minionDef = PLAYER_MINION_TYPES[boostedEffect.minionId];
+                        if (minionDef) {
+                            state.playerMinions.push({
+                                id: minionDef.id, name: minionDef.name, icon: minionDef.icon,
+                                hp: minionDef.hp, maxHp: minionDef.hp, damage: minionDef.damage,
+                                armor: 0, strength: 0, weak: 0, vulnerable: 0, bleed: 0,
+                                color: minionDef.color, taunt: minionDef.taunt || false,
+                                lifesteal: minionDef.lifesteal || false,
+                                healOnTurnEnd: minionDef.healOnTurnEnd || 0,
+                            });
+                            log.push(`🐾 召唤了【${minionDef.name}】！`);
+                        }
+                    }
+                    break;
+
                 default:
                     log.push(`⚠️ 未知效果类型: ${boostedEffect.type}`);
                     break;
@@ -180,7 +201,7 @@ const CombatEngine = {
         const hero = state.hero;
         const monster = state.monster;
         const log = state.battleLog;
-        const minions = state.minions || [];
+        const minions = state.monsterMinions || [];
         const isPierce = effect.type === EffectType.DEAL_DAMAGE_PIERCE;
 
         let target, targetName;
@@ -226,10 +247,10 @@ const CombatEngine = {
             log.push(`🌿 荆棘反伤：受到 ${monster.thorns} 点反伤`);
         }
 
-        for (let i = state.minions.length - 1; i >= 0; i--) {
-            if (state.minions[i].hp <= 0) {
-                log.push(`💀 随从【${state.minions[i].name}】被击败`);
-                state.minions.splice(i, 1);
+        for (let i = state.monsterMinions.length - 1; i >= 0; i--) {
+            if (state.monsterMinions[i].hp <= 0) {
+                log.push(`💀 随从【${state.monsterMinions[i].name}】被击败`);
+                state.monsterMinions.splice(i, 1);
             }
         }
     },
@@ -350,13 +371,13 @@ const CombatEngine = {
                     log.push(`💚 ${monster.name} 回复 ${effect.value} 点生命`);
                     break;
                 case 'summonMinion':
-                    state.minions = state.minions || [];
-                    if (state.minions.length >= 2) {
+                    state.monsterMinions = state.monsterMinions || [];
+                    if (state.monsterMinions.length >= 5) {
                         log.push('⚠️ 随从已满，无法召唤');
                     } else {
                         const minionDef = MINION_TYPES[effect.minionId];
                         if (minionDef) {
-                            state.minions.push({
+                            state.monsterMinions.push({
                                 id: minionDef.id, name: minionDef.name, icon: minionDef.icon,
                                 hp: minionDef.hp, maxHp: minionDef.hp, damage: minionDef.damage,
                                 armor: 0, strength: 0, weak: 0, vulnerable: 0, bleed: 0,
@@ -376,7 +397,7 @@ const CombatEngine = {
         this._tickDebuffs(monster);
 
         // 随从攻击
-        const minions = state.minions || [];
+        const minions = state.monsterMinions || [];
         for (const m of minions) {
             let dmg = m.damage;
             const immuneM = (hero.equipment || []).some(eq => eq.effect === 'immune');
@@ -394,6 +415,61 @@ const CombatEngine = {
             }
             if (rem > 0) hero.hp -= rem;
             log.push(`🐾 ${m.name} 攻击，造成 ${dmg} 点伤害`);
+        }
+
+        // 玩家随从攻击
+        const playerMins = state.playerMinions || [];
+        for (const pm of playerMins) {
+            // 检查是否有嘲讽随从
+            const tauntMinions = state.monsterMinions.filter(m => m.taunt && m.hp > 0);
+            let target;
+            if (tauntMinions.length > 0) {
+                target = tauntMinions[0];
+            } else {
+                target = state.monster;
+            }
+            let dmg = pm.damage;
+            // 吸血
+            const lifesteal = pm.lifesteal || false;
+
+            let remaining = dmg;
+            if (target.armor > 0) {
+                const blocked = Math.min(target.armor, remaining);
+                target.armor -= blocked; remaining -= blocked;
+            }
+            if (remaining > 0) target.hp -= remaining;
+            log.push(`🐾 我方【${pm.name}】攻击${target === state.monster ? state.monster.name : target.name}，造成 ${dmg} 点伤害`);
+
+            if (lifesteal && dmg > 0) {
+                hero.hp = Math.min(hero.maxHp, hero.hp + dmg);
+                log.push(`💚 ${pm.name} 吸血回复 ${dmg} 点生命`);
+            }
+
+            // 荆棘反伤
+            if (target === state.monster && (state.monster.thorns || 0) > 0) {
+                let reflect = state.monster.thorns || 0;
+                if (pm.armor > 0) { const b = Math.min(pm.armor, reflect); pm.armor -= b; reflect -= b; }
+                if (reflect > 0) pm.hp -= reflect;
+                log.push(`🌿 荆棘反伤：${pm.name} 受到 ${state.monster.thorns} 点反伤`);
+            }
+
+            // 如果击败了怪物
+            if (target === state.monster && state.monster.hp <= 0) break;
+        }
+
+        // 清理死亡玩家随从
+        for (let i = state.playerMinions.length - 1; i >= 0; i--) {
+            if (state.playerMinions[i].hp <= 0) {
+                log.push(`💀 我方随从【${state.playerMinions[i].name}】被击败`);
+                state.playerMinions.splice(i, 1);
+            }
+        }
+        // 清理死亡怪物随从
+        for (let i = state.monsterMinions.length - 1; i >= 0; i--) {
+            if (state.monsterMinions[i].hp <= 0) {
+                log.push(`💀 随从【${state.monsterMinions[i].name}】被击败`);
+                state.monsterMinions.splice(i, 1);
+            }
         }
 
         return skill;
@@ -461,14 +537,24 @@ const CombatEngine = {
         }
 
         // 随从流血 + debuff
-        const minions = state.minions || [];
-        for (const m of minions) {
+        const mins = state.monsterMinions || [];
+        for (const m of mins) {
             if (m.bleed > 0) { m.hp -= m.bleed; log.push(`🩸 ${m.name} 流血：失去 ${m.bleed} 点生命`); }
             this._tickDebuffs(m);
         }
         // 清理死亡随从
-        for (let i = state.minions.length - 1; i >= 0; i--) {
-            if (state.minions[i].hp <= 0) { log.push(`💀 随从【${state.minions[i].name}】被击败`); state.minions.splice(i, 1); }
+        for (let i = state.monsterMinions.length - 1; i >= 0; i--) {
+            if (state.monsterMinions[i].hp <= 0) { log.push(`💀 随从【${state.monsterMinions[i].name}】被击败`); state.monsterMinions.splice(i, 1); }
+        }
+
+        // 玩家随从流血 + debuff
+        const playerMins = state.playerMinions || [];
+        for (const pm of playerMins) {
+            if (pm.bleed > 0) { pm.hp -= pm.bleed; log.push(`🩸 我方${pm.name}流血：失去 ${pm.bleed} 点生命`); }
+            this._tickDebuffs(pm);
+        }
+        for (let i = state.playerMinions.length - 1; i >= 0; i--) {
+            if (state.playerMinions[i].hp <= 0) { log.push(`💀 我方随从【${state.playerMinions[i].name}】被击败`); state.playerMinions.splice(i, 1); }
         }
 
         // 减少 debuff 层数
@@ -497,6 +583,15 @@ const CombatEngine = {
         if (state.heroId === 'light_hunter' && hero.armor > 0) {
             hero.hp = Math.min(hero.maxHp, hero.hp + 2);
             log.push('✨ 圣光庇护：回复 2 点生命');
+        }
+
+        // 玩家随从回合末效果
+        const playerMinsEnd = state.playerMinions || [];
+        for (const pm of playerMinsEnd) {
+            if (pm.healOnTurnEnd > 0 && hero.hp < hero.maxHp) {
+                hero.hp = Math.min(hero.maxHp, hero.hp + pm.healOnTurnEnd);
+                log.push(`✨ ${pm.name} 圣光回复英雄 ${pm.healOnTurnEnd} 点生命`);
+            }
         }
 
         // 弃掉手牌（保留 retain 牌）

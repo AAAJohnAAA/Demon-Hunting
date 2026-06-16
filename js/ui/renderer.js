@@ -104,7 +104,7 @@ const UI = {
                 <div class="top-bar main-top-bar">
                     <div class="top-bar-left">
                         <span class="menu-logo">⚔️ 猎魔者</span>
-                        <span class="menu-version">v1.5</span>
+                        <span class="menu-version">v1.6</span>
                     </div>
                     <div class="top-bar-right">
                         <div class="user-info">
@@ -369,9 +369,9 @@ const UI = {
                         <button class="btn-return" id="btn-return-battle" title="放弃本场战斗">🏠 返回</button>
                     </div>
 
-                    <!-- 上方：魔兽 + 随从 -->
+                    <!-- 上方：魔兽 + 怪物随从 -->
                     <div class="monster-zone">
-                        ${this._renderMinion(0)}
+                        ${this._renderMonsterMinion(0)}
                         <div class="monster-card${GameState.targeting ? ' targetable' : ''}" style="border-color: ${monster.color};" data-target="-1">
                             <div class="monster-icon">${monster.icon}</div>
                             <div class="monster-info">
@@ -391,12 +391,28 @@ const UI = {
                                 </div>
                             </div>
                         </div>
-                        ${this._renderMinion(1)}
+                        ${this._renderMonsterMinion(1)}
+                        ${this._renderMonsterMinion(2)}
+                        ${this._renderMonsterMinion(3)}
+                        ${this._renderMonsterMinion(4)}
                     </div>
 
-                    <!-- 中间：出牌区 -->
-                    <div class="battle-zone" id="battle-zone">
-                        ${this._renderPlayedCards()}
+                    <!-- 中间：随从对战区 -->
+                    <div class="minion-battle-zone">
+                        <!-- 怪物随从区 -->
+                        <div class="minion-row monster-minion-row">
+                            <span class="minion-row-label">🐺 敌方随从</span>
+                            <div class="minion-slots">
+                                ${[0,1,2,3,4].map(i => this._renderMonsterMinionSlot(i)).join('')}
+                            </div>
+                        </div>
+                        <!-- 玩家随从区 -->
+                        <div class="minion-row player-minion-row">
+                            <span class="minion-row-label">⚔️ 我方随从</span>
+                            <div class="minion-slots">
+                                ${[0,1,2,3,4].map(i => this._renderPlayerMinionSlot(i)).join('')}
+                            </div>
+                        </div>
                     </div>
 
                     <!-- 下方：英雄 -->
@@ -486,52 +502,15 @@ const UI = {
         }).join('');
     },
 
-    /** 渲染出牌区 */
-    _renderPlayedCards() {
-        const playerCards = GameState.playedCardsThisTurn || [];
-        const monsterCard = GameState.lastMonsterAction;
-        const hasContent = playerCards.length > 0 || monsterCard;
-
-        if (!hasContent) {
-            return '<div class="battle-zone-placeholder">⚔️ 出牌区</div>';
-        }
-
-        return `
-            <div class="played-area">
-                <div class="played-row monster-row">
-                    <span class="played-label">🐺 魔兽</span>
-                    ${monsterCard ? `
-                        <div class="played-card monster-played" style="border-color: ${monsterCard.color};">
-                            <div class="played-card-name" style="color: ${monsterCard.color};">${monsterCard.name}</div>
-                            <div class="played-card-desc">${monsterCard.description}</div>
-                        </div>
-                    ` : '<div class="played-empty">—</div>'}
-                </div>
-                <div class="played-row player-row">
-                    <span class="played-label">⚔️ 猎魔者</span>
-                    ${playerCards.length > 0 ? playerCards.map(c => {
-                        const upgLv = GameState.cardUpgrades[c.card.id] || 0;
-                        const desc = CardLibrary.getUpgradedDescription(c.card, upgLv);
-                        return `
-                        <div class="played-card player-played" style="border-color: ${c.card.color};">
-                            <div class="played-card-name" style="color: ${c.card.color};">${c.card.name}</div>
-                            <div class="played-card-desc"${upgLv > 0 ? ' style="color:#2ecc71;"' : ''}>${desc}</div>
-                        </div>
-                    `; }).join('') : '<div class="played-empty">—</div>'}
-                </div>
-            </div>
-        `;
-    },
-
-    /** 渲染随从 */
-    _renderMinion(index) {
-        const minions = GameState.minions || [];
+    /** 渲染怪物随从（上方紧凑版，仅显示2个） */
+    _renderMonsterMinion(index) {
+        const minions = GameState.monsterMinions || [];
         const m = minions[index];
         if (!m) return '<div class="minion-slot empty"></div>';
         const targeting = GameState.targeting;
         const isTarget = targeting ? ' targetable' : '';
         return `
-            <div class="minion-card${isTarget}" style="border-color: ${m.color};" data-target="${index}">
+            <div class="minion-card ${isTarget}" style="border-color: ${m.color};" data-target="${index}">
                 ${m.taunt ? '<div class="taunt-badge" title="嘲讽：必须先攻击此随从">🛡️</div>' : ''}
                 <div class="minion-icon">${m.icon}</div>
                 <div class="minion-name">${m.name}</div>
@@ -546,6 +525,42 @@ const UI = {
                     ${m.vulnerable > 0 ? `<span class="status debuff">🎯${m.vulnerable}</span>` : ''}
                     ${m.bleed > 0 ? `<span class="status debuff">🩸${m.bleed}</span>` : ''}
                 </div>
+            </div>
+        `;
+    },
+
+    /** 渲染怪物随从槽位（中间随从区） */
+    _renderMonsterMinionSlot(index) {
+        const minions = GameState.monsterMinions || [];
+        const m = minions[index];
+        const targeting = GameState.targeting;
+        const isTarget = targeting ? ' targetable' : '';
+        if (!m) return '<div class="minion-slot-battle empty"></div>';
+        return `
+            <div class="minion-slot-battle ${isTarget}" style="border-color: ${m.color};" data-target="${index}">
+                ${m.taunt ? '<div class="taunt-badge" title="嘲讽">🛡️</div>' : ''}
+                <div class="minion-icon-sm">${m.icon}</div>
+                <div class="minion-name-sm">${m.name}</div>
+                <div class="minion-atk">⚔️${m.damage}</div>
+                <div class="hp-bar-micro"><div style="width:${Math.max(0, m.hp / m.maxHp * 100)}%; background:${m.color};"></div></div>
+                <div class="hp-text-sm">${Math.max(0, m.hp)}/${m.maxHp}</div>
+            </div>
+        `;
+    },
+
+    /** 渲染玩家随从槽位（中间随从区） */
+    _renderPlayerMinionSlot(index) {
+        const minions = GameState.playerMinions || [];
+        const m = minions[index];
+        if (!m) return '<div class="minion-slot-battle empty"></div>';
+        return `
+            <div class="minion-slot-battle player-minion" style="border-color: ${m.color};">
+                ${m.taunt ? '<div class="taunt-badge" title="嘲讽">🛡️</div>' : ''}
+                <div class="minion-icon-sm">${m.icon}</div>
+                <div class="minion-name-sm">${m.name}</div>
+                <div class="minion-atk">⚔️${m.damage}</div>
+                <div class="hp-bar-micro"><div style="width:${Math.max(0, m.hp / m.maxHp * 100)}%; background:${m.color};"></div></div>
+                <div class="hp-text-sm">${Math.max(0, m.hp)}/${m.maxHp}</div>
             </div>
         `;
     },
@@ -590,7 +605,7 @@ const UI = {
         if (targeting) {
             const card = CardLibrary.getCard(targeting.cardId);
             const validTargets = CardLibrary.getValidTargets(card);
-            const hasTaunt = GameState.minions.some(m => m.taunt && m.hp > 0);
+            const hasTaunt = (GameState.monsterMinions || []).some(m => m.taunt && m.hp > 0);
 
             // 创建瞄准画布
             const canvas = document.createElement('canvas');
@@ -633,7 +648,7 @@ const UI = {
                               (tid >= 0 && validTargets !== 'monster');
                 if (hasTaunt && tid === -1) isValid = false; // 有嘲讽时不能选魔兽
                 if (hasTaunt && tid >= 0) {
-                    const m = GameState.minions[tid];
+                    const m = (GameState.monsterMinions || [])[tid];
                     isValid = m && m.taunt && m.hp > 0;
                 }
 
