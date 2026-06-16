@@ -843,6 +843,7 @@ const CardLibrary = {
         return card.effects.some(e =>
             e.type === EffectType.DEAL_DAMAGE ||
             e.type === EffectType.DEAL_DAMAGE_TIMES ||
+            e.type === EffectType.DEAL_DAMAGE_PIERCE ||
             e.type === EffectType.APPLY_WEAK ||
             e.type === EffectType.APPLY_VULNERABLE ||
             e.type === EffectType.APPLY_BLEED
