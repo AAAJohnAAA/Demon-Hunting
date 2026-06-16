@@ -174,6 +174,19 @@ const GameState = {
         if (hpBonus > 0) this.battleLog.push(`   📈 等级加成：+${hpBonus} HP${strBonus > 0 ? ', +' + strBonus + ' 力量' : ''}`);
         if (mods.length > 0) this.battleLog.push(`   🎲 随机属性：${mods.map(m => m.desc).join('，')}`);
 
+        // [测试] 每场战斗魔兽带一个嘲讽随从
+        const testMinionMap = { shadow_wolf: 'shadow_pup', lava_troll: 'lava_spirit', frost_witch: 'frost_shard' };
+        const minionType = MINION_TYPES[testMinionMap[monsterId]];
+        if (minionType) {
+            this.minions = [{
+                id: minionType.id, name: minionType.name, icon: minionType.icon,
+                hp: minionType.hp, maxHp: minionType.hp, damage: minionType.damage,
+                armor: 0, strength: 0, weak: 0, vulnerable: 0, bleed: 0,
+                color: minionType.color, taunt: true,
+            }];
+            this.battleLog.push(`   🐾 ${monsterDef.name} 带着嘲讽随从【${minionType.name}】！`);
+        }
+
         CombatEngine.startTurn(this);
     },
 
