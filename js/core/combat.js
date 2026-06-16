@@ -162,38 +162,77 @@ const CombatEngine = {
         const hero = state.hero;
         const monster = state.monster;
         const log = state.battleLog;
+        const minions = state.minions || [];
 
         let baseDamage = effect.value;
-        // 力量加成
         baseDamage += hero.strength;
-        // 易伤加成（+50% 每层，乘法叠加）
-        if (monster.vulnerable > 0) {
-            const multiplier = 1 + 0.5 * monster.vulnerable;
-            baseDamage = Math.floor(baseDamage * multiplier);
+        // 易伤只对主怪物有效
+        if (monster.vulnerable > 0 && minions.length === 0) {
+            baseDamage = Math.floor(baseDamage * (1 + 0.5 * monster.vulnerable));
         }
-        // 吸血效果
         const lifesteal = effect.lifesteal || false;
 
-        // 先扣护甲
-        let remaining = baseDamage;
+        // 优先攻击随从
+        if (minions.length > 0) {
+            const target = minions[0];
+            let remaining = baseDamage;
+            if (target.hp <= remaining) {
+                remaining -= target.hp;
+                minions.shift();
+                log.push(`⚔️ ${card.name} 击杀随从【${target.name}】`);
+                // 溢出伤害打到下一个随从或主怪物
+                if (remaining > 0 && minions.length > 0) {
+                    const next = minions[0];
+                    if (next.hp <= remaining) {
+                        remaining -= next.hp;
+                        minions.shift();
+                        log.push(`⚔️ ${card.name} 击杀随从【${next.name}】`);
+                    } else {
+                        next.hp -= remaining;
+                        remaining = 0;
+                        log.push(`⚔️ ${card.name} 对【${next.name}】造成伤害（剩余 HP: ${next.hp}）`);
+                    }
+                }
+                if (remaining > 0 && minions.length === 0) {
+                    // 溢出伤害打主怪物
+                    this._applyDamageToMonster(state, remaining, card, lifesteal);
+                }
+            } else {
+                target.hp -= remaining;
+                log.push(`⚔️ ${card.name} 对【${target.name}】造成 ${baseDamage} 点伤害（剩余 HP: ${target.hp}）`);
+            }
+            if (lifesteal && baseDamage > 0) {
+                hero.hp = Math.min(hero.maxHp, hero.hp + baseDamage);
+                log.push(`💚 吸血回复 ${baseDamage} 点生命`);
+            }
+            return;
+        }
+
+        // 无随从，直接攻击主怪物
+        this._applyDamageToMonster(state, baseDamage, card, lifesteal);
+    },
+
+    /** 对主怪物造成伤害 */
+    _applyDamageToMonster(state, damage, card, lifesteal) {
+        const hero = state.hero;
+        const monster = state.monster;
+        const log = state.battleLog;
+
+        let remaining = damage;
         if (monster.armor > 0) {
             const blocked = Math.min(monster.armor, remaining);
             monster.armor -= blocked;
             remaining -= blocked;
-            log.push(`⚔️ ${card.name} 造成 ${baseDamage} 点伤害（护甲抵挡 ${blocked}）`);
+            log.push(`⚔️ ${card.name} 造成 ${damage} 点伤害（护甲抵挡 ${blocked}）`);
         }
 
-        // 再扣生命
         if (remaining > 0) {
             monster.hp -= remaining;
-            if (!(monster.armor > 0 && remaining < baseDamage)) {
-                // 如果没有护甲抵挡，简化日志
-                if (monster.armor === 0) {
-                    log.push(`⚔️ ${card.name} 造成 ${baseDamage} 点伤害（怪物剩余 HP: ${Math.max(0, monster.hp)}）`);
-                }
+            if (monster.armor === 0) {
+                log.push(`⚔️ ${card.name} 造成 ${damage} 点伤害（怪物剩余 HP: ${Math.max(0, monster.hp)}）`);
             }
         } else if (remaining === 0 && monster.armor === 0) {
-            log.push(`⚔️ ${card.name} 造成 ${baseDamage} 点伤害（怪物剩余 HP: ${Math.max(0, monster.hp)}）`);
+            log.push(`⚔️ ${card.name} 造成 ${damage} 点伤害（怪物剩余 HP: ${Math.max(0, monster.hp)}）`);
         }
 
         // 吸血
@@ -333,6 +372,26 @@ const CombatEngine = {
                     monster.hp = Math.min(monster.maxHp, monster.hp + effect.value);
                     log.push(`💚 ${monster.name} 回复 ${effect.value} 点生命`);
                     break;
+                case 'summonMinion':
+                    state.minions = state.minions || [];
+                    if (state.minions.length >= 2) {
+                        log.push('⚠️ 随从已满，无法召唤');
+                    } else {
+                        const minionDef = MINION_TYPES[effect.minionId];
+                        if (minionDef) {
+                            state.minions.push({
+                                id: minionDef.id,
+                                name: minionDef.name,
+                                icon: minionDef.icon,
+                                hp: minionDef.hp,
+                                maxHp: minionDef.hp,
+                                damage: minionDef.damage,
+                                color: minionDef.color,
+                            });
+                            log.push(`🐾 ${monster.name} 召唤了【${minionDef.name}】！`);
+                        }
+                    }
+                    break;
                 default:
                     log.push(`⚠️ 未知怪物效果: ${effect.type}`);
                     break;
@@ -341,6 +400,27 @@ const CombatEngine = {
 
         // 减少怪物身上的 debuff 层数
         this._tickDebuffs(monster);
+
+        // 随从攻击
+        const minions = state.minions || [];
+        for (const m of minions) {
+            let dmg = m.damage;
+            const immuneM = (hero.equipment || []).some(eq => eq.effect === 'immune');
+            if (immuneM) {
+                log.push(`❄️ 寒冰屏障：免疫 ${m.name} 的伤害！`);
+                continue;
+            }
+            const halvedM = (hero.equipment || []).some(eq => eq.effect === 'damageHalved');
+            if (halvedM) dmg = Math.ceil(dmg / 2);
+            let rem = dmg;
+            if (hero.armor > 0) {
+                const blocked = Math.min(hero.armor, rem);
+                hero.armor -= blocked;
+                rem -= blocked;
+            }
+            if (rem > 0) hero.hp -= rem;
+            log.push(`🐾 ${m.name} 攻击，造成 ${dmg} 点伤害`);
+        }
 
         return skill;
     },

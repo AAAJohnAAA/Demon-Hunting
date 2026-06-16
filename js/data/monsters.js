@@ -41,6 +41,12 @@ const ALL_MONSTERS = [
                 ],
                 weight: 1,
             },
+            {
+                name: '召唤幼狼',
+                description: '召唤一只暗影幼狼（最多2只）',
+                effects: [{ type: 'summonMinion', minionId: 'shadow_pup' }],
+                weight: 1,
+            },
         ],
         // 怪物意图模式：某些回合有固定行为
         intentPattern: null,  // null = 完全随机
@@ -79,8 +85,14 @@ const ALL_MONSTERS = [
                 ],
                 weight: 1,
             },
+            {
+                name: '召唤熔灵',
+                description: '召唤一只熔岩之灵（最多2只）',
+                effects: [{ type: 'summonMinion', minionId: 'lava_spirit' }],
+                weight: 1,
+            },
         ],
-        intentPattern: { type: 'cycle', sequence: [0, 0, 1] },  // 每3回合循环：攻击-攻击-护甲
+        intentPattern: { type: 'cycle', sequence: [0, 0, 1] },
     },
     {
         id: 'frost_witch',
@@ -116,6 +128,12 @@ const ALL_MONSTERS = [
                     { type: 'gainArmor', value: 6 },
                     { type: 'heal', value: 4 }
                 ],
+                weight: 1,
+            },
+            {
+                name: '召唤冰片',
+                description: '召唤一只冰霜碎片（最多2只）',
+                effects: [{ type: 'summonMinion', minionId: 'frost_shard' }],
                 weight: 1,
             },
         ],

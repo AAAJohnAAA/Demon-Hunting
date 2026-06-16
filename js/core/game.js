@@ -6,7 +6,7 @@
 
 const GameState = {
     // ========== 持久状态 ==========
-    currentScreen: 'login',  // login | hero_select | deck_build | battle | victory | upgrade_card | defeat | deck_rebuild | game_complete
+    currentScreen: 'login',  // login | main_menu | hero_select | deck_build | battle | upgrade_card | defeat | deck_rebuild | game_complete
     heroId: null,
     hero: null,
     monster: null,
@@ -32,10 +32,11 @@ const GameState = {
     playedCardsThisTurn: [],
     lastMonsterAction: null,
     _needsNewTurn: false,
+    minions: [],  // [{ id, name, icon, hp, maxHp, damage, color }]
 
     /** 初始化游戏 */
     init() {
-        this.currentScreen = Storage.isLoggedIn() ? 'hero_select' : 'login';
+        this.currentScreen = Storage.isLoggedIn() ? 'main_menu' : 'login';
         this.heroId = Storage.getHeroId();
         this.hero = null;
         this.monster = null;
@@ -77,7 +78,7 @@ const GameState = {
 
     /** 战斗中返回主界面（保留牌组、升级、本轮进度） */
     returnToMain() {
-        this.currentScreen = 'hero_select';
+        this.currentScreen = 'main_menu';
         this.hero = null;
         this.monster = null;
         this.playedCardsThisTurn = [];
@@ -183,6 +184,7 @@ const GameState = {
         this.playedCardsThisTurn = [];
         this.lastMonsterAction = null;
         this._needsNewTurn = false;
+        this.minions = [];
         if (this.hero) {
             this.hero.armor = 0; this.hero.strength = 0;
             this.hero.energy = this.baseEnergy;
@@ -257,6 +259,10 @@ const GameState = {
                 break;
         }
         this.heroSkillUsed = true;
+        // 检查技能扣血是否导致死亡
+        const result = CombatEngine.checkBattleEnd(this);
+        if (result === 'win') this._onVictory();
+        else if (result === 'lose') this._onDefeat();
         return true;
     },
 
@@ -290,6 +296,10 @@ const GameState = {
         });
         this.turn++;
         CombatEngine.startTurn(this);
+        // 检查流血/再生导致的战斗结束
+        const result = CombatEngine.checkBattleEnd(this);
+        if (result === 'win') this._onVictory();
+        else if (result === 'lose') this._onDefeat();
     },
 
     /** 战斗胜利 → 进入升级界面 */
