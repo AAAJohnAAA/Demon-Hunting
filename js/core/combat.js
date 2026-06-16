@@ -70,6 +70,7 @@ const CombatEngine = {
                         this._dealDamage(state, boostedEffect, card, i);
                     }
                     break;
+                case EffectType.DEAL_DAMAGE_PIERCE:
                 case EffectType.DEAL_DAMAGE:
                     this._dealDamage(state, boostedEffect, card, targetIndex);
                     break;
@@ -180,6 +181,7 @@ const CombatEngine = {
         const monster = state.monster;
         const log = state.battleLog;
         const minions = state.minions || [];
+        const isPierce = effect.type === EffectType.DEAL_DAMAGE_PIERCE;
 
         let target, targetName;
         if (targetIndex !== undefined && targetIndex >= 0 && targetIndex < minions.length) {
@@ -189,6 +191,11 @@ const CombatEngine = {
         }
 
         let baseDamage = effect.value + hero.strength;
+        // 斩杀：目标 HP 低于阈值时伤害翻倍
+        if (effect.executeThreshold && target.hp <= target.maxHp * effect.executeThreshold) {
+            baseDamage *= 2;
+            log.push('💀 斩杀！伤害翻倍');
+        }
         const strBonus = hero.strength;
         if ((target.vulnerable || 0) > 0) baseDamage = Math.floor(baseDamage * (1 + 0.5 * (target.vulnerable || 0)));
         const lifesteal = effect.lifesteal || false;
@@ -196,14 +203,15 @@ const CombatEngine = {
         const dmgNote = strBonus > 0 ? `（基础 ${effect.value} + 力量 ${strBonus}）` : '';
 
         let remaining = baseDamage;
-        if ((target.armor || 0) > 0) {
+        if (!isPierce && (target.armor || 0) > 0) {
             const blocked = Math.min(target.armor || 0, remaining);
             target.armor -= blocked; remaining -= blocked;
             log.push(`⚔️ ${card.name} 对【${targetName}】造成 ${baseDamage} 点伤害${dmgNote}（护甲抵挡 ${blocked}）`);
         }
         if (remaining > 0) {
             target.hp -= remaining;
-            if (!target.armor) log.push(`⚔️ ${card.name} 对【${targetName}】造成 ${baseDamage} 点伤害${dmgNote}（剩余 HP: ${Math.max(0, target.hp)}）`);
+            if (isPierce) log.push(`🏹 ${card.name} 穿刺【${targetName}】造成 ${baseDamage} 点伤害${dmgNote}（无视护甲，剩余 HP: ${Math.max(0, target.hp)}）`);
+            else if (!target.armor) log.push(`⚔️ ${card.name} 对【${targetName}】造成 ${baseDamage} 点伤害${dmgNote}（剩余 HP: ${Math.max(0, target.hp)}）`);
         }
 
         if (lifesteal && baseDamage > 0) {
@@ -491,10 +499,16 @@ const CombatEngine = {
             log.push('✨ 圣光庇护：回复 2 点生命');
         }
 
-        // 弃掉手牌
-        state.discardPile = state.discardPile.concat(state.hand);
-        state.hand = [];
-        log.push('🗑️ 手牌弃入弃牌堆');
+        // 弃掉手牌（保留 retain 牌）
+        const retainCards = state.hand.filter(cid => {
+            const c = CardLibrary.getCard(cid);
+            return c.retain;
+        });
+        const discardCards = state.hand.filter(cid => !retainCards.includes(cid));
+        state.discardPile = state.discardPile.concat(discardCards);
+        state.hand = retainCards;
+        if (discardCards.length > 0) log.push('🗑️ 手牌弃入弃牌堆');
+        if (retainCards.length > 0) log.push(`🔒 保留 ${retainCards.length} 张牌`);
     },
 
     /**

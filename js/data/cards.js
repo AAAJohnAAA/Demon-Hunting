@@ -14,6 +14,7 @@ const EffectType = Object.freeze({
     DEAL_DAMAGE:       'dealDamage',        // 造成伤害
     DEAL_DAMAGE_TIMES: 'dealDamageTimes',   // 多次造成伤害
     DEAL_DAMAGE_ALL:   'dealDamageAll',     // AOE：对所有敌方造成伤害
+    DEAL_DAMAGE_PIERCE:'dealDamagePierce',  // 穿刺：无视护甲
 
     // 防御类
     GAIN_ARMOR:        'gainArmor',         // 获得护甲
@@ -194,7 +195,107 @@ const ALL_CARDS = [
         rarity: 'common', heroRestriction: null, validTargets: 'minion',
     },
 
-    // ==================== 🛡️ 防御类（通用） ====================
+    // ==================== � 保留类（通用，回合结束不弃牌） ====================
+    {
+        id: 'charged_slash',
+        name: '蓄力斩',      cost: 1, type: 'attack',
+        description: '造成 5 点伤害（保留）', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 5 }],
+        rarity: 'common', heroRestriction: null, retain: true,
+    },
+    {
+        id: 'meditation_shield',
+        name: '冥想盾',      cost: 1, type: 'defense',
+        description: '获得 5 点护甲（保留）', color: '#2980b9',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 5 }],
+        rarity: 'common', heroRestriction: null, retain: true,
+    },
+    {
+        id: 'inspire',
+        name: '振奋',        cost: 1, type: 'skill',
+        description: '获得 2 点力量（保留）', color: '#8e44ad',
+        effects: [{ type: EffectType.GAIN_STRENGTH, value: 2 }],
+        rarity: 'uncommon', heroRestriction: null, retain: true,
+    },
+
+    // ==================== 🏹 穿刺类（通用，无视护甲） ====================
+    {
+        id: 'piercing_arrow',
+        name: '穿甲箭',      cost: 1, type: 'attack',
+        description: '造成 6 点无视护甲伤害', color: '#e67e22',
+        effects: [{ type: EffectType.DEAL_DAMAGE_PIERCE, value: 6 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'armor_breaker',
+        name: '破甲击',      cost: 2, type: 'attack',
+        description: '造成 10 点无视护甲伤害', color: '#e67e22',
+        effects: [{ type: EffectType.DEAL_DAMAGE_PIERCE, value: 10 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+
+    // ==================== 🎯 特殊效果（通用） ====================
+    {
+        id: 'sword_dance',
+        name: '剑舞',        cost: 2, type: 'attack',
+        description: '造成 4 点伤害 3 次', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE_TIMES, value: 4, times: 3 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'multi_shot',
+        name: '多重射击',    cost: 2, type: 'attack',
+        description: '造成 3 点伤害 3 次', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE_TIMES, value: 3, times: 3 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'execute_blow',
+        name: '斩杀',        cost: 2, type: 'attack',
+        description: '造成 8 点伤害，若目标 HP 低于一半则翻倍', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 8, executeThreshold: 0.5 }],
+        rarity: 'rare', heroRestriction: null,
+    },
+    {
+        id: 'iron_wall_retain',
+        name: '铁壁防御',    cost: 2, type: 'defense',
+        description: '获得 8 点护甲（保留）', color: '#2980b9',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 8 }],
+        rarity: 'uncommon', heroRestriction: null, retain: true,
+    },
+
+    // ==================== 🩸 血猎者新增 ====================
+    {
+        id: 'blood_boil',
+        name: '血沸',        cost: 1, type: 'skill',
+        description: '获得 3 点力量，失去 2 点生命（保留）', color: '#e74c3c',
+        effects: [{ type: EffectType.LOSE_HP_GAIN_STR, hpLoss: 2, strGain: 3 }],
+        rarity: 'uncommon', heroRestriction: 'blood_hunter', retain: true,
+    },
+
+    // ==================== 🗡️ 影刃新增 ====================
+    {
+        id: 'shadow_poison',
+        name: '暗影毒刃',    cost: 1, type: 'skill',
+        description: '施加 2 层流血，抽 1 张牌', color: '#2c3e50',
+        effects: [
+            { type: EffectType.APPLY_BLEED, value: 2 },
+            { type: EffectType.DRAW_CARDS, value: 1 }
+        ], rarity: 'uncommon', heroRestriction: 'shadow_blade',
+    },
+
+    // ==================== ✨ 圣光猎手新增 ====================
+    {
+        id: 'holy_judgment',
+        name: '圣光审判',    cost: 2, type: 'attack',
+        description: '造成 6 点伤害，回复 3 点生命', color: '#f39c12',
+        effects: [
+            { type: EffectType.DEAL_DAMAGE, value: 6 },
+            { type: EffectType.HEAL, value: 3 }
+        ], rarity: 'uncommon', heroRestriction: 'light_hunter',
+    },
+
+    // ==================== �🛡️ 防御类（通用） ====================
     {
         id: 'defend',
         name: '防御',        cost: 1, type: 'defense',

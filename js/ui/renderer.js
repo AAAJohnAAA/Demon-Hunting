@@ -104,7 +104,7 @@ const UI = {
                 <div class="top-bar main-top-bar">
                     <div class="top-bar-left">
                         <span class="menu-logo">⚔️ 猎魔者</span>
-                        <span class="menu-version">v1.4</span>
+                        <span class="menu-version">v1.5</span>
                     </div>
                     <div class="top-bar-right">
                         <div class="user-info">
