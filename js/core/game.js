@@ -237,9 +237,11 @@ const GameState = {
             this.hero.firstAttackDiscount = false;
 
         this.battleLog.push(`\n🎴 使用【${card.name}】（消耗 ${actualCost} 能量）`);
-        // AOE牌：对所有敌方施放
-        if (card.noTarget) {
-            CombatEngine.playCard(this, card, -1); // 主怪物
+        // noTarget牌：召唤/内部AOE只执行一次，其余按全体生效
+        const hasSummon = card.effects.some(e => e.type === EffectType.SUMMON_MINION);
+        const hasInternalAOE = card.effects.some(e => e.type === EffectType.DEAL_DAMAGE_ALL);
+        if (card.noTarget && !hasSummon && !hasInternalAOE) {
+            CombatEngine.playCard(this, card, -1);
             const mins = this.monsterMinions || [];
             for (let i = mins.length - 1; i >= 0; i--) {
                 CombatEngine.playCard(this, card, i);
