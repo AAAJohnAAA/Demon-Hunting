@@ -18,6 +18,11 @@ const MINION_TYPES = {
         hp: 8, damage: 4, description: '每回合造成 4 点伤害',
         color: '#3498db', taunt: false,
     },
+    wyrm_spawn: {
+        id: 'wyrm_spawn', name: '深渊幼体', icon: '🐛',
+        hp: 15, damage: 2, description: '每回合造成 2 点伤害',
+        color: '#27ae60', taunt: true,
+    },
 };
 
 // 玩家可召唤的随从

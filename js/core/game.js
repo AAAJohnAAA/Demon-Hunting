@@ -275,6 +275,9 @@ const GameState = {
             case 'shadow_blade':
                 this.hero.energy += heroDef.skillEnergyGain;
                 this.battleLog.push(`⚡ 获得 ${heroDef.skillEnergyGain} 点能量`);
+                if (heroDef.skillDrawCards > 0) {
+                    CombatEngine._drawCards(this, heroDef.skillDrawCards);
+                }
                 break;
             case 'light_hunter':
                 this.hero.armor += heroDef.skillArmor;

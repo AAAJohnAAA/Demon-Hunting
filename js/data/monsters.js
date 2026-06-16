@@ -139,6 +139,94 @@ const ALL_MONSTERS = [
         ],
         intentPattern: null,
     },
+    {
+        id: 'shadow_priest',
+        name: '暗影祭司',
+        title: '堕落牧师',
+        description: '曾是圣光信徒，如今以黑暗力量腐蚀一切。擅长削弱敌人并治疗自身。',
+        maxHp: 28,
+        color: '#8e44ad',
+        icon: '🧛',
+        skills: [
+            {
+                name: '暗言术：痛',
+                description: '造成 6 点伤害，施加 2 层流血',
+                effects: [
+                    { type: 'dealDamage', value: 6 },
+                    { type: 'applyBleed', value: 2 }
+                ],
+                weight: 2,
+            },
+            {
+                name: '心灵震爆',
+                description: '造成 10 点伤害',
+                effects: [
+                    { type: 'dealDamage', value: 10 }
+                ],
+                weight: 2,
+            },
+            {
+                name: '暗影治疗',
+                description: '回复 8 点生命',
+                effects: [
+                    { type: 'heal', value: 8 }
+                ],
+                weight: 1,
+            },
+            {
+                name: '心灵控制',
+                description: '控制一个敌方随从为己用',
+                effects: [
+                    { type: 'mindControl' }
+                ],
+                weight: 1,
+            },
+        ],
+        intentPattern: null,
+    },
+    {
+        id: 'abyssal_wyrm',
+        name: '深渊蠕虫',
+        title: '地底梦魇',
+        description: '潜伏于地底的巨型蠕虫，皮糙肉厚且再生能力极强，攻击带毒。',
+        maxHp: 40,
+        color: '#27ae60',
+        icon: '🪱',
+        skills: [
+            {
+                name: '毒液喷吐',
+                description: '造成 4 点伤害，施加 3 层流血',
+                effects: [
+                    { type: 'dealDamage', value: 4 },
+                    { type: 'applyBleed', value: 3 }
+                ],
+                weight: 3,
+            },
+            {
+                name: '吞噬',
+                description: '造成 8 点伤害，回复等于伤害的生命',
+                effects: [
+                    { type: 'dealDamage', value: 8, lifesteal: true }
+                ],
+                weight: 2,
+            },
+            {
+                name: '地底潜伏',
+                description: '获得 12 点护甲',
+                effects: [
+                    { type: 'gainArmor', value: 12 }
+                ],
+                weight: 1,
+            },
+            {
+                name: '召唤蠕虫幼体',
+                description: '召唤一只深渊幼体（15HP，2攻，嘲讽）',
+                effects: [{ type: 'summonMinion', minionId: 'wyrm_spawn' }],
+                weight: 2,
+            },
+        ],
+        intentPattern: { type: 'cycle', sequence: [0, 0, 1, 3, 2] },
+    },
 ];
 
 // ===================== 怪物库接口 =====================

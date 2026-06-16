@@ -407,6 +407,11 @@ const CombatEngine = {
                         hero.hp -= remaining;
                     }
                     log.push(`💥 对英雄造成 ${damage} 点伤害（英雄剩余 HP: ${Math.max(0, hero.hp)}）`);
+                    // 怪物吸血
+                    if (effect.lifesteal && damage > 0) {
+                        monster.hp = Math.min(monster.maxHp, monster.hp + damage);
+                        log.push(`💚 ${monster.name} 吸血回复 ${damage} 点生命`);
+                    }
                     break;
                 }
                 case 'gainArmor':
@@ -448,6 +453,21 @@ const CombatEngine = {
                             });
                             log.push(`🐾 ${monster.name} 召唤了【${minionDef.name}】！`);
                         }
+                    }
+                    break;
+                case 'mindControl':
+                    if (state.playerMinions && state.playerMinions.length > 0) {
+                        const stolen = state.playerMinions.shift();
+                        state.monsterMinions = state.monsterMinions || [];
+                        if (state.monsterMinions.length < 5) {
+                            stolen.color = monster.color;
+                            state.monsterMinions.push(stolen);
+                            log.push(`🧠 ${monster.name} 控制了【${stolen.name}】！`);
+                        } else {
+                            log.push('⚠️ 随从已满，控制失败');
+                        }
+                    } else {
+                        log.push('🧠 没有敌方随从可以控制');
                     }
                     break;
                 default:
@@ -679,6 +699,12 @@ const CombatEngine = {
             hero.firstAttackDiscount = true;
         }
 
+        // 血猎者被动：HP低于一半时获得力量
+        if (state.heroId === 'blood_hunter' && hero.hp <= hero.maxHp * 0.5) {
+            hero.strength += 1;
+            log.push('🩸 血之渴望：获得 1 点力量');
+        }
+
         // 抽牌
         const drawCount = state.cardsPerTurn;
         log.push(`📥 回合开始，抽 ${drawCount} 张牌`);
@@ -694,8 +720,8 @@ const CombatEngine = {
 
         // 圣光猎手被动：回合结束时有护甲则回复
         if (state.heroId === 'light_hunter' && hero.armor > 0) {
-            hero.hp = Math.min(hero.maxHp, hero.hp + 2);
-            log.push('✨ 圣光庇护：回复 2 点生命');
+            hero.hp = Math.min(hero.maxHp, hero.hp + 3);
+            log.push('✨ 圣光庇护：回复 3 点生命');
         }
 
         // 玩家随从回合末效果

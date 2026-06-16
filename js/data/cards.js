@@ -47,6 +47,7 @@ const EffectType = Object.freeze({
     CONVERT_ARMOR:     'convertArmor',      // 消耗护甲转化为力量
     SACRIFICE_MINION:  'sacrificeMinion',   // 牺牲随从获得力量
     HEAL_MINIONS:      'healMinions',       // 治疗所有友方随从
+    MIND_CONTROL:      'mindControl',       // 控制敌方随从
 });
 
 // ===================== 所有卡牌注册表 =====================
