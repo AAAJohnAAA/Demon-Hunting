@@ -754,18 +754,21 @@ const UI = {
 
             const anim = anims[index];
             if (anim.targetType === 'dead') {
-                // 随从死亡动画：闪烁后移除
+                // 随从死亡动画：立即缩小消失
                 const side = anim.attackerSide === 'monster' ? 'monster' : 'player';
-                const slot = document.querySelector(`.minion-slots.${side === 'monster' ? 'monster-minion-row' : 'player-minion-row'} .minion-slot-battle`);
-                // Find the right slot
                 const slots = document.querySelectorAll(`.${side === 'monster' ? 'monster-minion-row' : 'player-minion-row'} .minion-slot-battle`);
                 const el = slots[anim.attackerIndex];
                 if (el && !el.classList.contains('empty')) {
-                    el.style.transition = 'opacity 0.3s, transform 0.3s';
+                    el.style.transition = 'opacity 0.15s, transform 0.15s';
                     el.style.opacity = '0';
-                    el.style.transform = 'scale(0.5)';
+                    el.style.transform = 'scale(0.3)';
+                    setTimeout(() => {
+                        el.classList.add('empty');
+                        el.style.opacity = '';
+                        el.style.transform = '';
+                    }, 150);
                 }
-                setTimeout(() => playNext(index + 1), 200);
+                setTimeout(() => playNext(index + 1), 180);
                 return;
             }
 
@@ -856,17 +859,25 @@ const UI = {
             setTimeout(() => {
                 clone.remove();
                 attackerEl.style.opacity = '';
-                if (anim.killed && anim.targetType === 'monster') {
-                    targetEl.style.transition = 'opacity 0.5s, transform 0.5s';
-                    targetEl.style.opacity = '0';
-                    targetEl.style.transform = 'scale(0.8)';
-                }
-                if (anim.killed && (anim.targetType === 'monsterMinion' || anim.targetType === 'hero')) {
-                    targetEl.style.transition = 'opacity 0.5s, transform 0.5s';
-                    targetEl.style.opacity = '0.5';
+                if (anim.killed) {
+                    if (anim.targetType === 'monsterMinion' || anim.targetType === 'playerMinion') {
+                        // 随从死亡立即消失
+                        targetEl.style.transition = 'opacity 0.15s, transform 0.15s';
+                        targetEl.style.opacity = '0';
+                        targetEl.style.transform = 'scale(0.3)';
+                        setTimeout(() => {
+                            targetEl.classList.add('empty');
+                            targetEl.style.opacity = '';
+                            targetEl.style.transform = '';
+                        }, 150);
+                    } else if (anim.targetType === 'monster') {
+                        targetEl.style.transition = 'opacity 0.5s, transform 0.5s';
+                        targetEl.style.opacity = '0';
+                        targetEl.style.transform = 'scale(0.8)';
+                    }
                 }
                 playNext(index + 1);
-            }, DURATION * 2 + 150);
+            }, DURATION * 1.6 + 150);
         };
 
         playNext(0);
