@@ -41,6 +41,12 @@ const EffectType = Object.freeze({
 
     // 随从类
     SUMMON_MINION:     'summonMinion',      // 召唤随从
+
+    // v2.1 新增
+    REDUCE_STRENGTH:   'reduceStrength',    // 降低敌方力量
+    CONVERT_ARMOR:     'convertArmor',      // 消耗护甲转化为力量
+    SACRIFICE_MINION:  'sacrificeMinion',   // 牺牲随从获得力量
+    HEAL_MINIONS:      'healMinions',       // 治疗所有友方随从
 });
 
 // ===================== 所有卡牌注册表 =====================
@@ -767,6 +773,104 @@ const ALL_CARDS = [
         effects: [{ type: EffectType.SUMMON_MINION, minionId: 'light_warden' }],
         rarity: 'rare', heroRestriction: 'light_hunter', noTarget: true,
     },
+
+    // ==================== v2.1 新增 ====================
+    {
+        id: 'curse',
+        name: '诅咒',        cost: 2, type: 'skill',
+        description: '施加 1 层虚弱、1 层易伤、2 层流血', color: '#8e44ad',
+        effects: [
+            { type: EffectType.APPLY_WEAK, value: 1 },
+            { type: EffectType.APPLY_VULNERABLE, value: 1 },
+            { type: EffectType.APPLY_BLEED, value: 2 }
+        ], rarity: 'rare', heroRestriction: null,
+    },
+    {
+        id: 'last_stand',
+        name: '破釜沉舟',    cost: 1, type: 'attack',
+        description: '造成 5 点伤害，若英雄 HP 低于一半则 +5', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 5, lowHpBonus: 5 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'disarm',
+        name: '缴械',        cost: 1, type: 'skill',
+        description: '降低 2 点力量，施加 1 层虚弱', color: '#8e44ad',
+        effects: [
+            { type: EffectType.REDUCE_STRENGTH, value: 2 },
+            { type: EffectType.APPLY_WEAK, value: 1 }
+        ], rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'lightning_bolt',
+        name: '闪电箭',      cost: 1, type: 'attack',
+        description: '造成 4 点伤害，若击杀则抽 1 张牌', color: '#f39c12',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 4, killDraw: 1 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'power_burst',
+        name: '力量爆发',    cost: 1, type: 'skill',
+        description: '消耗所有护甲，每 2 点护甲转化为 1 点力量', color: '#e74c3c',
+        effects: [{ type: EffectType.CONVERT_ARMOR, ratio: 2 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'endurance',
+        name: '坚韧',        cost: 2, type: 'defense',
+        description: '获得相当于已损失生命 50% 的护甲', color: '#2980b9',
+        effects: [{ type: EffectType.GAIN_ARMOR, value: 0, missingHpRatio: 0.5 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'healing_wave',
+        name: '治疗波',      cost: 1, type: 'skill',
+        description: '回复 3 点生命，所有友方随从回复 3 点', color: '#2ecc71',
+        effects: [
+            { type: EffectType.HEAL, value: 3 },
+            { type: EffectType.HEAL_MINIONS, value: 3 }
+        ], rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'double_cast',
+        name: '双重施法',    cost: 2, type: 'skill',
+        description: '抽 2 张牌，获得 1 点能量', color: '#9b59b6',
+        effects: [
+            { type: EffectType.DRAW_CARDS, value: 2 },
+            { type: EffectType.GAIN_ENERGY, value: 1 }
+        ], rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'holy_nova',
+        name: '神圣新星',    cost: 2, type: 'attack',
+        description: '对所有敌方造成 3 点伤害，回复 4 点生命', color: '#f1c40f',
+        effects: [
+            { type: EffectType.DEAL_DAMAGE_ALL, value: 3 },
+            { type: EffectType.HEAL, value: 4 }
+        ], rarity: 'uncommon', heroRestriction: 'light_hunter',
+    },
+    {
+        id: 'shadow_ambush',
+        name: '影袭',        cost: 1, type: 'attack',
+        description: '造成 5 点伤害，若场上无敌方随从则 +3', color: '#2c3e50',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 5, soloBonus: 3 }],
+        rarity: 'uncommon', heroRestriction: 'shadow_blade',
+    },
+    {
+        id: 'blood_offering',
+        name: '血之牺牲',    cost: 1, type: 'skill',
+        description: '牺牲一个友方随从，获得等于其最大生命的 50% 力量', color: '#c0392b',
+        effects: [{ type: EffectType.SACRIFICE_MINION, strRatio: 0.5 }],
+        rarity: 'rare', heroRestriction: 'blood_hunter',
+    },
+    {
+        id: 'divine_shield',
+        name: '圣盾术',      cost: 2, type: 'defense',
+        description: '获得 20 点护甲，力量清零', color: '#f1c40f',
+        effects: [
+            { type: EffectType.GAIN_ARMOR, value: 20 },
+        ], rarity: 'rare', heroRestriction: 'light_hunter', resetStrength: true,
+    },
 ];
 
 // ===================== 卡牌库接口 =====================
@@ -846,7 +950,8 @@ const CardLibrary = {
             e.type === EffectType.DEAL_DAMAGE_PIERCE ||
             e.type === EffectType.APPLY_WEAK ||
             e.type === EffectType.APPLY_VULNERABLE ||
-            e.type === EffectType.APPLY_BLEED
+            e.type === EffectType.APPLY_BLEED ||
+            e.type === EffectType.REDUCE_STRENGTH
         );
     },
 

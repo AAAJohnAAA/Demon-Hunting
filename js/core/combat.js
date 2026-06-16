@@ -83,8 +83,12 @@ const CombatEngine = {
                     break;
 
                 case EffectType.GAIN_ARMOR:
-                    hero.armor += boostedEffect.value;
-                    log.push(`🛡️ 获得 ${boostedEffect.value} 点护甲（当前：${hero.armor}）`);
+                    let armorVal = boostedEffect.value;
+                    if (boostedEffect.missingHpRatio) {
+                        armorVal = Math.floor((hero.maxHp - hero.hp) * boostedEffect.missingHpRatio);
+                    }
+                    hero.armor += armorVal;
+                    log.push(`🛡️ 获得 ${armorVal} 点护甲（当前：${hero.armor}）`);
                     break;
 
                 case EffectType.GAIN_STRENGTH:
@@ -187,10 +191,54 @@ const CombatEngine = {
                     }
                     break;
 
+                case EffectType.REDUCE_STRENGTH:
+                    target.strength = Math.max(0, (target.strength || 0) - boostedEffect.value);
+                    log.push(`💪 降低【${targetName}】${boostedEffect.value} 点力量（当前：${target.strength}）`);
+                    break;
+
+                case EffectType.CONVERT_ARMOR:
+                    if (hero.armor > 0) {
+                        const gained = Math.floor(hero.armor / (boostedEffect.ratio || 2));
+                        hero.strength += gained;
+                        log.push(`🔄 消耗 ${hero.armor} 点护甲，获得 ${gained} 点力量（当前力量：${hero.strength}）`);
+                        hero.armor = 0;
+                    } else {
+                        log.push('⚠️ 没有护甲可以转化');
+                    }
+                    break;
+
+                case EffectType.SACRIFICE_MINION:
+                    if (state.playerMinions && state.playerMinions.length > 0) {
+                        // 牺牲第一个友方随从
+                        const sac = state.playerMinions[0];
+                        const strGain = Math.floor(sac.maxHp * (boostedEffect.strRatio || 0.5));
+                        hero.strength += strGain;
+                        log.push(`💀 牺牲【${sac.name}】，获得 ${strGain} 点力量（当前：${hero.strength}）`);
+                        state.playerMinions.splice(0, 1);
+                    } else {
+                        log.push('⚠️ 没有友方随从可以牺牲');
+                    }
+                    break;
+
+                case EffectType.HEAL_MINIONS:
+                    if (state.playerMinions) {
+                        for (const pm of state.playerMinions) {
+                            pm.hp = Math.min(pm.maxHp, pm.hp + boostedEffect.value);
+                        }
+                        log.push(`💚 所有友方随从回复 ${boostedEffect.value} 点生命`);
+                    }
+                    break;
+
                 default:
                     log.push(`⚠️ 未知效果类型: ${boostedEffect.type}`);
                     break;
             }
+        }
+
+        // 圣盾术：力量清零
+        if (card.resetStrength) {
+            hero.strength = 0;
+            log.push('🛡️ 圣盾术：力量清零');
         }
     },
 
@@ -217,6 +265,16 @@ const CombatEngine = {
             baseDamage *= 2;
             log.push('💀 斩杀！伤害翻倍');
         }
+        // 破釜沉舟：英雄 HP 低于一半时追加伤害
+        if (effect.lowHpBonus && hero.hp <= hero.maxHp * 0.5) {
+            baseDamage += effect.lowHpBonus;
+            log.push('🔥 破釜沉舟！追加伤害');
+        }
+        // 影袭：场上无敌方随从时追加伤害
+        if (effect.soloBonus && (state.monsterMinions || []).length === 0) {
+            baseDamage += effect.soloBonus;
+            log.push('🌑 孤立无援！追加伤害');
+        }
         const strBonus = hero.strength;
         if ((target.vulnerable || 0) > 0) baseDamage = Math.floor(baseDamage * (1 + 0.5 * (target.vulnerable || 0)));
         const lifesteal = effect.lifesteal || false;
@@ -238,6 +296,11 @@ const CombatEngine = {
         if (lifesteal && baseDamage > 0) {
             hero.hp = Math.min(hero.maxHp, hero.hp + baseDamage);
             log.push(`💚 吸血回复 ${baseDamage} 点生命`);
+        }
+
+        // 闪电箭：击杀抽牌
+        if (effect.killDraw && target.hp <= 0) {
+            this._drawCards(state, effect.killDraw);
         }
 
         if (target === monster && (monster.thorns || 0) > 0 && baseDamage > 0) {
