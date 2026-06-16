@@ -706,10 +706,11 @@ const UI = {
         const endTurnBtn = document.getElementById('btn-end-turn');
         if (endTurnBtn) {
             endTurnBtn.addEventListener('click', () => {
-                // 立即禁用防止重复点击（render会重建DOM）
-                endTurnBtn.disabled = true;
                 GameState.endPlayerTurn();
                 this.render();
+                // render重建DOM，需重新query并禁用按钮
+                const btn = document.getElementById('btn-end-turn');
+                if (btn) btn.disabled = true;
                 // 动画系统会处理新回合开始
                 const noAnims = !GameState._minionAttackAnims || GameState._minionAttackAnims.length === 0;
                 if (GameState._needsNewTurn && noAnims) {
