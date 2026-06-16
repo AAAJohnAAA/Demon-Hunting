@@ -458,6 +458,11 @@ const UI = {
         // 绑定事件
         this._bindBattleEvents();
         this._scrollLogToBottom();
+
+        // 播放随从攻击动画
+        if (GameState._minionAttackAnims && GameState._minionAttackAnims.length > 0) {
+            this._playMinionAttackAnims();
+        }
     },
 
     /** 渲染手牌 */
@@ -683,8 +688,8 @@ const UI = {
             endTurnBtn.addEventListener('click', () => {
                 GameState.endPlayerTurn();
                 this.render();
-                // 延迟开始新回合，展示出牌动画
-                if (GameState._needsNewTurn) {
+                // 动画系统会处理新回合开始
+                if (GameState._needsNewTurn && !GameState._minionAttackAnims) {
                     endTurnBtn.disabled = true;
                     setTimeout(() => {
                         if (GameState.currentScreen === 'battle' && GameState._needsNewTurn) {
@@ -714,6 +719,158 @@ const UI = {
             const logEl = document.getElementById('battle-log');
             if (logEl) logEl.scrollTop = logEl.scrollHeight;
         }, 50);
+    },
+
+    /** 播放随从攻击动画序列 */
+    _playMinionAttackAnims() {
+        const anims = GameState._minionAttackAnims;
+        if (!anims || anims.length === 0) return;
+        GameState._minionAttackAnims = [];
+
+        // 禁用按钮防止动画期间操作
+        const endTurnBtn = document.getElementById('btn-end-turn');
+        if (endTurnBtn) endTurnBtn.disabled = true;
+
+        const DURATION = 250; // 单次飞行时间(ms)
+
+        const playNext = (index) => {
+            if (index >= anims.length) {
+                // 动画全部完成，清理并重绘
+                if (endTurnBtn) endTurnBtn.disabled = false;
+                GameState._minionAttackAnims = null;
+                this.render();
+                if (GameState._needsNewTurn) {
+                    setTimeout(() => {
+                        if (GameState.currentScreen === 'battle' && GameState._needsNewTurn) {
+                            GameState.startNewTurn();
+                            this.render();
+                        }
+                    }, 400);
+                }
+                return;
+            }
+
+            const anim = anims[index];
+            if (anim.targetType === 'dead') {
+                // 随从死亡动画：闪烁后移除
+                const side = anim.attackerSide === 'monster' ? 'monster' : 'player';
+                const slot = document.querySelector(`.minion-slots.${side === 'monster' ? 'monster-minion-row' : 'player-minion-row'} .minion-slot-battle`);
+                // Find the right slot
+                const slots = document.querySelectorAll(`.${side === 'monster' ? 'monster-minion-row' : 'player-minion-row'} .minion-slot-battle`);
+                const el = slots[anim.attackerIndex];
+                if (el && !el.classList.contains('empty')) {
+                    el.style.transition = 'opacity 0.3s, transform 0.3s';
+                    el.style.opacity = '0';
+                    el.style.transform = 'scale(0.5)';
+                }
+                setTimeout(() => playNext(index + 1), 200);
+                return;
+            }
+
+            // 找到攻击者元素
+            const attackerSide = anim.attackerSide === 'monster' ? 'monster' : 'player';
+            const attackerSlots = document.querySelectorAll(`.${attackerSide === 'monster' ? 'monster-minion-row' : 'player-minion-row'} .minion-slot-battle`);
+            const attackerEl = attackerSlots[anim.attackerIndex];
+            if (!attackerEl || attackerEl.classList.contains('empty')) {
+                setTimeout(() => playNext(index + 1), 50);
+                return;
+            }
+
+            // 找到目标元素
+            let targetEl = null;
+            if (anim.targetType === 'hero') {
+                targetEl = document.querySelector('.hero-battle-card');
+            } else if (anim.targetType === 'monster') {
+                targetEl = document.querySelector('.monster-card');
+            } else if (anim.targetType === 'monsterMinion') {
+                const targetSlots = document.querySelectorAll('.monster-minion-row .minion-slot-battle');
+                targetEl = targetSlots[anim.targetIndex];
+            }
+            if (!targetEl) {
+                setTimeout(() => playNext(index + 1), 50);
+                return;
+            }
+
+            const aRect = attackerEl.getBoundingClientRect();
+            const tRect = targetEl.getBoundingClientRect();
+
+            // 克隆攻击者
+            const clone = attackerEl.cloneNode(true);
+            clone.style.position = 'fixed';
+            clone.style.left = aRect.left + 'px';
+            clone.style.top = aRect.top + 'px';
+            clone.style.width = aRect.width + 'px';
+            clone.style.height = aRect.height + 'px';
+            clone.style.zIndex = '999';
+            clone.style.transition = `left ${DURATION}ms ease-in, top ${DURATION}ms ease-in, transform ${DURATION/2}ms ease-out`;
+            clone.style.margin = '0';
+            clone.style.pointerEvents = 'none';
+            document.body.appendChild(clone);
+
+            // 隐藏原元素
+            attackerEl.style.opacity = '0.3';
+
+            // 飞行到目标
+            requestAnimationFrame(() => {
+                clone.style.left = (tRect.left + tRect.width / 2 - aRect.width / 2) + 'px';
+                clone.style.top = (tRect.top + tRect.height / 2 - aRect.height / 2) + 'px';
+                clone.style.transform = 'scale(1.15)';
+            });
+
+            // 撞击闪烁
+            setTimeout(() => {
+                targetEl.style.transition = 'background 0.15s';
+                targetEl.style.background = anim.killed ? '#e74c3c' : '#f39c12';
+                // 伤害数字
+                this._showDamageNumber(targetEl, anim.damage);
+            }, DURATION);
+
+            // 飞回
+            setTimeout(() => {
+                clone.style.left = aRect.left + 'px';
+                clone.style.top = aRect.top + 'px';
+                clone.style.transform = 'scale(1)';
+                targetEl.style.background = '';
+            }, DURATION + 150);
+
+            // 清理
+            setTimeout(() => {
+                clone.remove();
+                attackerEl.style.opacity = '';
+                if (anim.killed && anim.targetType === 'monster') {
+                    targetEl.style.transition = 'opacity 0.5s, transform 0.5s';
+                    targetEl.style.opacity = '0';
+                    targetEl.style.transform = 'scale(0.8)';
+                }
+                if (anim.killed && (anim.targetType === 'monsterMinion' || anim.targetType === 'hero')) {
+                    targetEl.style.transition = 'opacity 0.5s, transform 0.5s';
+                    targetEl.style.opacity = '0.5';
+                }
+                playNext(index + 1);
+            }, DURATION * 2 + 150);
+        };
+
+        playNext(0);
+    },
+
+    /** 显示伤害数字 */
+    _showDamageNumber(targetEl, damage) {
+        const num = document.createElement('div');
+        num.textContent = '-' + damage;
+        num.style.cssText = `
+            position: fixed;
+            left: ${targetEl.getBoundingClientRect().left + targetEl.getBoundingClientRect().width / 2}px;
+            top: ${targetEl.getBoundingClientRect().top}px;
+            color: #e74c3c;
+            font-size: 22px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 1000;
+            text-shadow: 0 0 8px rgba(231,76,60,0.8);
+            animation: dmgFloat 0.8s ease-out forwards;
+        `;
+        document.body.appendChild(num);
+        setTimeout(() => num.remove(), 800);
     },
 
     // ========== 组牌界面 ==========

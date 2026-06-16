@@ -398,7 +398,9 @@ const CombatEngine = {
 
         // 随从攻击
         const minions = state.monsterMinions || [];
-        for (const m of minions) {
+        state._minionAttackAnims = state._minionAttackAnims || [];
+        for (let mi = 0; mi < minions.length; mi++) {
+            const m = minions[mi];
             let dmg = m.damage;
             const immuneM = (hero.equipment || []).some(eq => eq.effect === 'immune');
             if (immuneM) {
@@ -415,35 +417,52 @@ const CombatEngine = {
             }
             if (rem > 0) hero.hp -= rem;
             log.push(`🐾 ${m.name} 攻击，造成 ${dmg} 点伤害`);
+            state._minionAttackAnims.push({
+                attackerSide: 'monster', attackerIndex: mi,
+                targetType: 'hero', damage: dmg,
+                killed: hero.hp <= 0,
+            });
         }
 
         // 玩家随从攻击
         const playerMins = state.playerMinions || [];
-        for (const pm of playerMins) {
+        for (let pi = 0; pi < playerMins.length; pi++) {
+            const pm = playerMins[pi];
             // 检查是否有嘲讽随从
-            const tauntMinions = state.monsterMinions.filter(m => m.taunt && m.hp > 0);
-            let target;
+            const tauntMinions = (state.monsterMinions || []).filter(m => m.taunt && m.hp > 0);
+            let target, targetType, targetIndex;
             if (tauntMinions.length > 0) {
                 target = tauntMinions[0];
+                targetType = 'monsterMinion';
+                targetIndex = state.monsterMinions.indexOf(target);
             } else {
                 target = state.monster;
+                targetType = 'monster';
+                targetIndex = -1;
             }
             let dmg = pm.damage;
-            // 吸血
             const lifesteal = pm.lifesteal || false;
 
+            const hpBefore = target.hp;
             let remaining = dmg;
             if (target.armor > 0) {
                 const blocked = Math.min(target.armor, remaining);
                 target.armor -= blocked; remaining -= blocked;
             }
             if (remaining > 0) target.hp -= remaining;
+            const killed = target.hp <= 0 && hpBefore > 0;
             log.push(`🐾 我方【${pm.name}】攻击${target === state.monster ? state.monster.name : target.name}，造成 ${dmg} 点伤害`);
 
             if (lifesteal && dmg > 0) {
                 hero.hp = Math.min(hero.maxHp, hero.hp + dmg);
                 log.push(`💚 ${pm.name} 吸血回复 ${dmg} 点生命`);
             }
+
+            state._minionAttackAnims.push({
+                attackerSide: 'player', attackerIndex: pi,
+                targetType: targetType, targetIndex: targetIndex,
+                damage: dmg, killed: killed,
+            });
 
             // 荆棘反伤
             if (target === state.monster && (state.monster.thorns || 0) > 0) {
@@ -453,22 +472,26 @@ const CombatEngine = {
                 log.push(`🌿 荆棘反伤：${pm.name} 受到 ${state.monster.thorns} 点反伤`);
             }
 
-            // 如果击败了怪物
-            if (target === state.monster && state.monster.hp <= 0) break;
+            if (killed && targetType === 'monster') break;
         }
 
         // 清理死亡玩家随从
         for (let i = state.playerMinions.length - 1; i >= 0; i--) {
             if (state.playerMinions[i].hp <= 0) {
                 log.push(`💀 我方随从【${state.playerMinions[i].name}】被击败`);
+                state._minionAttackAnims.push({ attackerSide: 'player', attackerIndex: i, targetType: 'dead', killed: true });
                 state.playerMinions.splice(i, 1);
+                // 修正后续动画的索引
+                state._minionAttackAnims.forEach(a => { if (a.attackerSide === 'player' && a.attackerIndex > i) a.attackerIndex--; });
             }
         }
         // 清理死亡怪物随从
         for (let i = state.monsterMinions.length - 1; i >= 0; i--) {
             if (state.monsterMinions[i].hp <= 0) {
                 log.push(`💀 随从【${state.monsterMinions[i].name}】被击败`);
+                state._minionAttackAnims.push({ attackerSide: 'monster', attackerIndex: i, targetType: 'dead', killed: true });
                 state.monsterMinions.splice(i, 1);
+                state._minionAttackAnims.forEach(a => { if (a.attackerSide === 'monster' && a.attackerIndex > i) a.attackerIndex--; });
             }
         }
 
