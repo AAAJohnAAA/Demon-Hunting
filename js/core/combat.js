@@ -396,10 +396,9 @@ const CombatEngine = {
         // 减少怪物身上的 debuff 层数
         this._tickDebuffs(monster);
 
-        // 随从攻击（优先攻击玩家嘲讽随从）
+        // 随从攻击（优先攻击玩家嘲讽随从，目标死亡则切换）
         const minions = state.monsterMinions || [];
         state._minionAttackAnims = state._minionAttackAnims || [];
-        const playerTaunts = (state.playerMinions || []).filter(m => m.taunt && m.hp > 0);
         for (let mi = 0; mi < minions.length; mi++) {
             const m = minions[mi];
             let dmg = m.damage;
@@ -411,10 +410,11 @@ const CombatEngine = {
             const halvedM = (hero.equipment || []).some(eq => eq.effect === 'damageHalved');
             if (halvedM) dmg = Math.ceil(dmg / 2);
 
-            // 有玩家嘲讽随从时攻击嘲讽随从
+            // 实时检测：存活嘲讽随从优先
+            const aliveTaunts = (state.playerMinions || []).filter(m => m.taunt && m.hp > 0);
             let targetEntity, targetType, targetIndex;
-            if (playerTaunts.length > 0) {
-                targetEntity = playerTaunts[0];
+            if (aliveTaunts.length > 0) {
+                targetEntity = aliveTaunts[0];
                 targetType = 'playerMinion';
                 targetIndex = state.playerMinions.indexOf(targetEntity);
             } else {
