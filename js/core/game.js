@@ -65,7 +65,15 @@ const GameState = {
     /** 从存储恢复本轮进度 */
     _restoreRoundProgress() {
         const data = Storage.getRoundProgress();
+        const totalMonsters = MonsterLibrary.getAll().length;
         if (data && this.heroId) {
+            // 版本升级检测：魔兽数量变化则清除旧进度
+            if (data.order && data.order.length !== totalMonsters) {
+                Storage.clearRoundProgress();
+                this.roundMonsterOrder = [];
+                this.roundMonsterIndex = 0;
+                return;
+            }
             this.roundMonsterOrder = data.order || [];
             this.roundMonsterIndex = data.index || 0;
             this.defeatedMonsters = data.defeated || [];
