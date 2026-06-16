@@ -516,6 +516,11 @@ const CombatEngine = {
             }
         }
 
+        // 无动画则清空标记
+        if (state._minionAttackAnims && state._minionAttackAnims.length === 0) {
+            state._minionAttackAnims = null;
+        }
+
         return skill;
     },
 

@@ -691,7 +691,8 @@ const UI = {
                 GameState.endPlayerTurn();
                 this.render();
                 // 动画系统会处理新回合开始
-                if (GameState._needsNewTurn && !GameState._minionAttackAnims) {
+                const noAnims = !GameState._minionAttackAnims || GameState._minionAttackAnims.length === 0;
+                if (GameState._needsNewTurn && noAnims) {
                     setTimeout(() => {
                         if (GameState.currentScreen === 'battle' && GameState._needsNewTurn) {
                             GameState.startNewTurn();
