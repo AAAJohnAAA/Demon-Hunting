@@ -392,9 +392,6 @@ const UI = {
                             </div>
                         </div>
                         ${this._renderMonsterMinion(1)}
-                        ${this._renderMonsterMinion(2)}
-                        ${this._renderMonsterMinion(3)}
-                        ${this._renderMonsterMinion(4)}
                     </div>
 
                     <!-- 中间：随从对战区 -->
