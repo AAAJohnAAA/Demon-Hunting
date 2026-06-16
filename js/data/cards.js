@@ -13,6 +13,7 @@ const EffectType = Object.freeze({
     // 攻击类
     DEAL_DAMAGE:       'dealDamage',        // 造成伤害
     DEAL_DAMAGE_TIMES: 'dealDamageTimes',   // 多次造成伤害
+    DEAL_DAMAGE_ALL:   'dealDamageAll',     // AOE：对所有敌方造成伤害
 
     // 防御类
     GAIN_ARMOR:        'gainArmor',         // 获得护甲
@@ -152,6 +153,45 @@ const ALL_CARDS = [
         description: '造成 20 点伤害', color: '#c0392b',
         effects: [{ type: EffectType.DEAL_DAMAGE, value: 20 }],
         rarity: 'rare', heroRestriction: null,
+    },
+
+    // ==================== 🌪️ AOE类（通用，无需指定目标） ====================
+    {
+        id: 'whirlwind_slash',
+        name: '旋风击',      cost: 1, type: 'attack',
+        description: '对所有敌方造成 3 点伤害', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE_ALL, value: 3 }],
+        rarity: 'common', heroRestriction: null,
+    },
+    {
+        id: 'flame_storm',
+        name: '烈焰风暴',    cost: 2, type: 'attack',
+        description: '对所有敌方造成 5 点伤害', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE_ALL, value: 5 }],
+        rarity: 'uncommon', heroRestriction: null,
+    },
+    {
+        id: 'plague',
+        name: '瘟疫',        cost: 2, type: 'skill',
+        description: '对所有敌方施加 2 层流血', color: '#8e44ad',
+        effects: [{ type: EffectType.APPLY_BLEED, value: 2 }],
+        rarity: 'uncommon', heroRestriction: null, noTarget: true,
+    },
+
+    // ==================== 🎯 指定目标类（通用） ====================
+    {
+        id: 'snipe',
+        name: '狙击',        cost: 1, type: 'attack',
+        description: '造成 8 点伤害（只能对魔兽）', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 8 }],
+        rarity: 'common', heroRestriction: null, validTargets: 'monster',
+    },
+    {
+        id: 'sweep',
+        name: '清扫',        cost: 1, type: 'attack',
+        description: '造成 6 点伤害（只能对随从）', color: '#c0392b',
+        effects: [{ type: EffectType.DEAL_DAMAGE, value: 6 }],
+        rarity: 'common', heroRestriction: null, validTargets: 'minion',
     },
 
     // ==================== 🛡️ 防御类（通用） ====================
@@ -632,6 +672,24 @@ const CardLibrary = {
     /** 获取所有卡牌 ID 列表（方便遍历） */
     getAllCardIds() {
         return ALL_CARDS.map(c => c.id);
+    },
+
+    /** 判断卡牌是否需要选择目标 */
+    needsTarget(card) {
+        if (card.noTarget) return false;
+        return card.effects.some(e =>
+            e.type === EffectType.DEAL_DAMAGE ||
+            e.type === EffectType.DEAL_DAMAGE_TIMES ||
+            e.type === EffectType.APPLY_WEAK ||
+            e.type === EffectType.APPLY_VULNERABLE ||
+            e.type === EffectType.APPLY_BLEED
+        );
+    },
+
+    /** 获取卡牌有效目标类型: 'any' | 'monster' | 'minion' */
+    getValidTargets(card) {
+        // 默认可攻击任意敌人，未来卡牌可设置 validTargets 字段
+        return card.validTargets || 'any';
     },
 
     /**

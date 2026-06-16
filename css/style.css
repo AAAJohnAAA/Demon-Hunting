@@ -752,10 +752,60 @@ button:disabled {
     line-height: 1.2;
 }
 
+.taunt-badge {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    font-size: 12px;
+    background: #e74c3c;
+    color: white;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.minion-card { position: relative; }
+
 .minion-name {
     font-size: 11px;
     color: #bbb;
-    margin: 1px 0 4px;
+    margin: 1px 0 2px;
+}
+
+.minion-status {
+    display: flex;
+    gap: 2px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 1px;
+}
+
+.minion-status .status {
+    font-size: 9px;
+    padding: 1px 4px;
+}
+
+/* 目标选择 */
+.targetable {
+    transition: box-shadow 0.2s;
+}
+
+.valid-target {
+    cursor: crosshair;
+    animation: pulse-target 0.8s infinite alternate;
+}
+
+.valid-target:hover {
+    box-shadow: 0 0 20px rgba(243, 156, 18, 0.8) !important;
+    transform: scale(1.05);
+}
+
+@keyframes pulse-target {
+    from { box-shadow: 0 0 6px rgba(243, 156, 18, 0.3); }
+    to   { box-shadow: 0 0 14px rgba(243, 156, 18, 0.7); }
 }
 
 .minion-card .hp-bar-container,

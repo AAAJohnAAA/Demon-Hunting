@@ -32,7 +32,8 @@ const GameState = {
     playedCardsThisTurn: [],
     lastMonsterAction: null,
     _needsNewTurn: false,
-    minions: [],  // [{ id, name, icon, hp, maxHp, damage, color }]
+    minions: [],
+    targeting: null,  // { cardId } 正在选择目标
 
     /** 初始化游戏 */
     init() {
@@ -204,12 +205,20 @@ const GameState = {
     },
 
     /** 英雄打出卡牌 */
-    playCard(cardId) {
+    playCard(cardId, targetIndex) {
+        // 检查是否需要目标
+        const card = CardLibrary.getCard(cardId);
+        if (CardLibrary.needsTarget(card) && targetIndex === undefined) {
+            // 进入目标选择模式
+            this.targeting = { cardId };
+            return 'targeting';
+        }
+        this.targeting = null;
+
         if (!CombatEngine.canPlayCard(this, cardId)) {
             this.battleLog.push('❌ 能量不足，无法打出此牌');
             return false;
         }
-        const card = CardLibrary.getCard(cardId);
         const actualCost = CombatEngine.getActualCost(this, card);
 
         this.hero.energy -= actualCost;
@@ -224,7 +233,16 @@ const GameState = {
             this.hero.firstAttackDiscount = false;
 
         this.battleLog.push(`\n🎴 使用【${card.name}】（消耗 ${actualCost} 能量）`);
-        CombatEngine.playCard(this, card);
+        // AOE牌：对所有敌方施放
+        if (card.noTarget) {
+            CombatEngine.playCard(this, card, -1); // 主怪物
+            const mins = this.minions || [];
+            for (let i = mins.length - 1; i >= 0; i--) {
+                CombatEngine.playCard(this, card, i);
+            }
+        } else {
+            CombatEngine.playCard(this, card, targetIndex);
+        }
         this.playedCardsThisTurn.push({ card: card });
 
         const result = CombatEngine.checkBattleEnd(this);

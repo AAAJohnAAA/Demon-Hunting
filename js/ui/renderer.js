@@ -104,7 +104,7 @@ const UI = {
                 <div class="top-bar main-top-bar">
                     <div class="top-bar-left">
                         <span class="menu-logo">⚔️ 猎魔者</span>
-                        <span class="menu-version">v1.3</span>
+                        <span class="menu-version">v1.4</span>
                     </div>
                     <div class="top-bar-right">
                         <div class="user-info">
@@ -372,7 +372,7 @@ const UI = {
                     <!-- 上方：魔兽 + 随从 -->
                     <div class="monster-zone">
                         ${this._renderMinion(0)}
-                        <div class="monster-card" style="border-color: ${monster.color};">
+                        <div class="monster-card${GameState.targeting ? ' targetable' : ''}" style="border-color: ${monster.color};" data-target="-1">
                             <div class="monster-icon">${monster.icon}</div>
                             <div class="monster-info">
                                 <div class="monster-name">${monster.name}</div>
@@ -509,12 +509,15 @@ const UI = {
                 </div>
                 <div class="played-row player-row">
                     <span class="played-label">⚔️ 猎魔者</span>
-                    ${playerCards.length > 0 ? playerCards.map(c => `
+                    ${playerCards.length > 0 ? playerCards.map(c => {
+                        const upgLv = GameState.cardUpgrades[c.card.id] || 0;
+                        const desc = CardLibrary.getUpgradedDescription(c.card, upgLv);
+                        return `
                         <div class="played-card player-played" style="border-color: ${c.card.color};">
                             <div class="played-card-name" style="color: ${c.card.color};">${c.card.name}</div>
-                            <div class="played-card-desc">${c.card.description}</div>
+                            <div class="played-card-desc"${upgLv > 0 ? ' style="color:#2ecc71;"' : ''}>${desc}</div>
                         </div>
-                    `).join('') : '<div class="played-empty">—</div>'}
+                    `; }).join('') : '<div class="played-empty">—</div>'}
                 </div>
             </div>
         `;
@@ -525,13 +528,23 @@ const UI = {
         const minions = GameState.minions || [];
         const m = minions[index];
         if (!m) return '<div class="minion-slot empty"></div>';
+        const targeting = GameState.targeting;
+        const isTarget = targeting ? ' targetable' : '';
         return `
-            <div class="minion-card" style="border-color: ${m.color};">
+            <div class="minion-card${isTarget}" style="border-color: ${m.color};" data-target="${index}">
+                ${m.taunt ? '<div class="taunt-badge" title="嘲讽：必须先攻击此随从">🛡️</div>' : ''}
                 <div class="minion-icon">${m.icon}</div>
                 <div class="minion-name">${m.name}</div>
                 <div class="hp-bar-container small">
                     <div class="hp-bar" style="width:${Math.max(0, m.hp / m.maxHp * 100)}%; background: ${m.color};"></div>
                     <span class="hp-text">❤️ ${Math.max(0, m.hp)}/${m.maxHp}</span>
+                </div>
+                <div class="minion-status">
+                    ${m.armor > 0 ? `<span class="status armor">🛡️${m.armor}</span>` : ''}
+                    ${m.strength > 0 ? `<span class="status strength">💪${m.strength}</span>` : ''}
+                    ${m.weak > 0 ? `<span class="status debuff">😵${m.weak}</span>` : ''}
+                    ${m.vulnerable > 0 ? `<span class="status debuff">🎯${m.vulnerable}</span>` : ''}
+                    ${m.bleed > 0 ? `<span class="status debuff">🩸${m.bleed}</span>` : ''}
                 </div>
             </div>
         `;
@@ -571,12 +584,104 @@ const UI = {
 
     /** 绑定战斗事件 */
     _bindBattleEvents() {
+        const targeting = GameState.targeting;
+
+        // 目标选择模式
+        if (targeting) {
+            const card = CardLibrary.getCard(targeting.cardId);
+            const validTargets = CardLibrary.getValidTargets(card);
+            const hasTaunt = GameState.minions.some(m => m.taunt && m.hp > 0);
+
+            // 创建瞄准画布
+            const canvas = document.createElement('canvas');
+            canvas.id = 'target-arrow';
+            canvas.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:999;';
+            document.body.appendChild(canvas);
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            // 找到触发卡牌的位置
+            const playedCard = document.querySelector(`.card[data-card-id="${targeting.cardId}"]`);
+            const cardRect = playedCard ? playedCard.getBoundingClientRect() : null;
+            const startX = cardRect ? cardRect.left + cardRect.width / 2 : window.innerWidth / 2;
+            const startY = cardRect ? cardRect.top + cardRect.height / 2 : window.innerHeight / 2;
+
+            const onMouseMove = (e) => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.setLineDash([6, 4]);
+                ctx.strokeStyle = 'rgba(243,156,18,0.8)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(e.clientX, e.clientY);
+                ctx.stroke();
+            };
+            document.addEventListener('mousemove', onMouseMove);
+            onMouseMove({ clientX: startX, clientY: startY + 50 });
+
+            const cleanup = () => {
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('keydown', cancel);
+                if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+            };
+
+            document.querySelectorAll('.targetable').forEach(el => {
+                const tid = parseInt(el.dataset.target);
+                // 嘲讽检查：有嘲讽随从时只能选嘲讽随从
+                let isValid = (tid === -1 && validTargets !== 'minion') ||
+                              (tid >= 0 && validTargets !== 'monster');
+                if (hasTaunt && tid === -1) isValid = false; // 有嘲讽时不能选魔兽
+                if (hasTaunt && tid >= 0) {
+                    const m = GameState.minions[tid];
+                    isValid = m && m.taunt && m.hp > 0;
+                }
+
+                if (isValid) {
+                    el.classList.add('valid-target');
+                    el.addEventListener('click', function handler(e) {
+                        e.stopPropagation(); e.preventDefault();
+                        cleanup();
+                        GameState.playCard(targeting.cardId, tid);
+                        this.render();
+                    }.bind(this));
+                } else {
+                    // 不可选目标点击弹窗
+                    el.addEventListener('click', function handler(e) {
+                        e.stopPropagation(); e.preventDefault();
+                        if (hasTaunt && tid === -1) {
+                            alert('存在嘲讽随从，必须先攻击嘲讽随从！');
+                        } else {
+                            alert(`该对象不可被释放【${card.name}】`);
+                        }
+                    }.bind(this));
+                }
+            });
+
+            // ESC 或右键取消
+            const cancel = (e) => {
+                if (e.type === 'contextmenu' || e.key === 'Escape') {
+                    if (e.type === 'contextmenu') e.preventDefault();
+                    cleanup();
+                    GameState.targeting = null;
+                    this.render();
+                }
+            };
+            document.addEventListener('contextmenu', cancel, { once: true });
+            document.addEventListener('keydown', cancel, { once: true });
+            return;
+        }
+
         // 卡牌点击
         document.querySelectorAll('.card.playable').forEach(cardEl => {
             cardEl.addEventListener('click', (e) => {
                 const cardId = e.currentTarget.dataset.cardId;
-                GameState.playCard(cardId);
-                this.render();
+                const result = GameState.playCard(cardId);
+                if (result === 'targeting') {
+                    this.render();
+                } else {
+                    this.render();
+                }
             });
         });
 

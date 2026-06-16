@@ -13,10 +13,19 @@ const CombatEngine = {
      * @param {object} state - 游戏状态（会被直接修改）
      * @param {object} card - 卡牌对象
      */
-    playCard(state, card) {
+    playCard(state, card, targetIndex) {
         const log = state.battleLog;
         const hero = state.hero;
         const monster = state.monster;
+        const minions = state.minions || [];
+
+        // 解析目标：-1=主怪物, 0/1=随从索引
+        const getTarget = () => {
+            if (targetIndex === undefined || targetIndex === -1 || targetIndex >= minions.length) return monster;
+            return minions[targetIndex];
+        };
+        const target = getTarget();
+        const targetName = target === monster ? monster.name : (target.name || '随从');
 
         // 卡牌升级加成：每级 +2 伤害/+2 护甲/+1 技能值
         const upgradeLv = (state.cardUpgrades && state.cardUpgrades[card.id]) || 0;
@@ -53,13 +62,21 @@ const CombatEngine = {
                 }
             }
             switch (boostedEffect.type) {
+                case EffectType.DEAL_DAMAGE_ALL:
+                    // 对所有敌方造成伤害
+                    this._dealDamage(state, boostedEffect, card, -1); // 主怪物
+                    const mins = state.minions || [];
+                    for (let i = mins.length - 1; i >= 0; i--) {
+                        this._dealDamage(state, boostedEffect, card, i);
+                    }
+                    break;
                 case EffectType.DEAL_DAMAGE:
-                    this._dealDamage(state, boostedEffect, card, 'single');
+                    this._dealDamage(state, boostedEffect, card, targetIndex);
                     break;
 
                 case EffectType.DEAL_DAMAGE_TIMES:
                     for (let i = 0; i < (boostedEffect.times || 1); i++) {
-                        this._dealDamage(state, boostedEffect, card, 'single');
+                        this._dealDamage(state, boostedEffect, card, targetIndex);
                     }
                     break;
 
@@ -74,18 +91,18 @@ const CombatEngine = {
                     break;
 
                 case EffectType.APPLY_WEAK:
-                    monster.weak += boostedEffect.value;
-                    log.push(`😵 对怪物施加 ${boostedEffect.value} 层虚弱（当前：${monster.weak}）`);
+                    target.weak = (target.weak || 0) + boostedEffect.value;
+                    log.push(`😵 对【${targetName}】施加 ${boostedEffect.value} 层虚弱（当前：${target.weak}）`);
                     break;
 
                 case EffectType.APPLY_VULNERABLE:
-                    monster.vulnerable += boostedEffect.value;
-                    log.push(`🎯 对怪物施加 ${boostedEffect.value} 层易伤（当前：${monster.vulnerable}）`);
+                    target.vulnerable = (target.vulnerable || 0) + boostedEffect.value;
+                    log.push(`🎯 对【${targetName}】施加 ${boostedEffect.value} 层易伤（当前：${target.vulnerable}）`);
                     break;
 
                 case EffectType.APPLY_BLEED:
-                    monster.bleed += boostedEffect.value;
-                    log.push(`🩸 对怪物施加 ${boostedEffect.value} 层流血（当前：${monster.bleed}）`);
+                    target.bleed = (target.bleed || 0) + boostedEffect.value;
+                    log.push(`🩸 对【${targetName}】施加 ${boostedEffect.value} 层流血（当前：${target.bleed}）`);
                     break;
 
                 case EffectType.DRAW_CARDS:
@@ -158,102 +175,51 @@ const CombatEngine = {
     /**
      * 造成伤害（内部方法）
      */
-    _dealDamage(state, effect, card, mode) {
+    _dealDamage(state, effect, card, targetIndex) {
         const hero = state.hero;
         const monster = state.monster;
         const log = state.battleLog;
         const minions = state.minions || [];
 
-        let baseDamage = effect.value;
-        baseDamage += hero.strength;
-        // 易伤只对主怪物有效
-        if (monster.vulnerable > 0 && minions.length === 0) {
-            baseDamage = Math.floor(baseDamage * (1 + 0.5 * monster.vulnerable));
+        let target, targetName;
+        if (targetIndex !== undefined && targetIndex >= 0 && targetIndex < minions.length) {
+            target = minions[targetIndex]; targetName = target.name;
+        } else {
+            target = monster; targetName = monster.name;
         }
+
+        let baseDamage = effect.value + hero.strength;
+        if ((target.vulnerable || 0) > 0) baseDamage = Math.floor(baseDamage * (1 + 0.5 * (target.vulnerable || 0)));
         const lifesteal = effect.lifesteal || false;
 
-        // 优先攻击随从
-        if (minions.length > 0) {
-            const target = minions[0];
-            let remaining = baseDamage;
-            if (target.hp <= remaining) {
-                remaining -= target.hp;
-                minions.shift();
-                log.push(`⚔️ ${card.name} 击杀随从【${target.name}】`);
-                // 溢出伤害打到下一个随从或主怪物
-                if (remaining > 0 && minions.length > 0) {
-                    const next = minions[0];
-                    if (next.hp <= remaining) {
-                        remaining -= next.hp;
-                        minions.shift();
-                        log.push(`⚔️ ${card.name} 击杀随从【${next.name}】`);
-                    } else {
-                        next.hp -= remaining;
-                        remaining = 0;
-                        log.push(`⚔️ ${card.name} 对【${next.name}】造成伤害（剩余 HP: ${next.hp}）`);
-                    }
-                }
-                if (remaining > 0 && minions.length === 0) {
-                    // 溢出伤害打主怪物
-                    this._applyDamageToMonster(state, remaining, card, lifesteal);
-                }
-            } else {
-                target.hp -= remaining;
-                log.push(`⚔️ ${card.name} 对【${target.name}】造成 ${baseDamage} 点伤害（剩余 HP: ${target.hp}）`);
-            }
-            if (lifesteal && baseDamage > 0) {
-                hero.hp = Math.min(hero.maxHp, hero.hp + baseDamage);
-                log.push(`💚 吸血回复 ${baseDamage} 点生命`);
-            }
-            return;
+        let remaining = baseDamage;
+        if ((target.armor || 0) > 0) {
+            const blocked = Math.min(target.armor || 0, remaining);
+            target.armor -= blocked; remaining -= blocked;
+            log.push(`⚔️ ${card.name} 对【${targetName}】造成 ${baseDamage} 点伤害（护甲抵挡 ${blocked}）`);
         }
-
-        // 无随从，直接攻击主怪物
-        this._applyDamageToMonster(state, baseDamage, card, lifesteal);
-    },
-
-    /** 对主怪物造成伤害 */
-    _applyDamageToMonster(state, damage, card, lifesteal) {
-        const hero = state.hero;
-        const monster = state.monster;
-        const log = state.battleLog;
-
-        let remaining = damage;
-        if (monster.armor > 0) {
-            const blocked = Math.min(monster.armor, remaining);
-            monster.armor -= blocked;
-            remaining -= blocked;
-            log.push(`⚔️ ${card.name} 造成 ${damage} 点伤害（护甲抵挡 ${blocked}）`);
-        }
-
         if (remaining > 0) {
-            monster.hp -= remaining;
-            if (monster.armor === 0) {
-                log.push(`⚔️ ${card.name} 造成 ${damage} 点伤害（怪物剩余 HP: ${Math.max(0, monster.hp)}）`);
-            }
-        } else if (remaining === 0 && monster.armor === 0) {
-            log.push(`⚔️ ${card.name} 造成 ${damage} 点伤害（怪物剩余 HP: ${Math.max(0, monster.hp)}）`);
+            target.hp -= remaining;
+            if (!target.armor) log.push(`⚔️ ${card.name} 对【${targetName}】造成 ${baseDamage} 点伤害（剩余 HP: ${Math.max(0, target.hp)}）`);
         }
 
-        // 吸血
         if (lifesteal && baseDamage > 0) {
-            const healAmount = baseDamage;
-            hero.hp = Math.min(hero.maxHp, hero.hp + healAmount);
-            log.push(`💚 吸血回复 ${healAmount} 点生命`);
+            hero.hp = Math.min(hero.maxHp, hero.hp + baseDamage);
+            log.push(`💚 吸血回复 ${baseDamage} 点生命`);
         }
 
-        // 荆棘反伤
-        if (monster.thorns > 0 && baseDamage > 0) {
-            let reflect = monster.thorns;
-            if (hero.armor > 0) {
-                const blocked = Math.min(hero.armor, reflect);
-                hero.armor -= blocked;
-                reflect -= blocked;
-            }
-            if (reflect > 0) {
-                hero.hp -= reflect;
-            }
+        if (target === monster && (monster.thorns || 0) > 0 && baseDamage > 0) {
+            let reflect = monster.thorns || 0;
+            if (hero.armor > 0) { const b = Math.min(hero.armor, reflect); hero.armor -= b; reflect -= b; }
+            if (reflect > 0) hero.hp -= reflect;
             log.push(`🌿 荆棘反伤：受到 ${monster.thorns} 点反伤`);
+        }
+
+        for (let i = state.minions.length - 1; i >= 0; i--) {
+            if (state.minions[i].hp <= 0) {
+                log.push(`💀 随从【${state.minions[i].name}】被击败`);
+                state.minions.splice(i, 1);
+            }
         }
     },
 
@@ -380,13 +346,10 @@ const CombatEngine = {
                         const minionDef = MINION_TYPES[effect.minionId];
                         if (minionDef) {
                             state.minions.push({
-                                id: minionDef.id,
-                                name: minionDef.name,
-                                icon: minionDef.icon,
-                                hp: minionDef.hp,
-                                maxHp: minionDef.hp,
-                                damage: minionDef.damage,
-                                color: minionDef.color,
+                                id: minionDef.id, name: minionDef.name, icon: minionDef.icon,
+                                hp: minionDef.hp, maxHp: minionDef.hp, damage: minionDef.damage,
+                                armor: 0, strength: 0, weak: 0, vulnerable: 0, bleed: 0,
+                                color: minionDef.color, taunt: minionDef.taunt || false,
                             });
                             log.push(`🐾 ${monster.name} 召唤了【${minionDef.name}】！`);
                         }
@@ -484,6 +447,17 @@ const CombatEngine = {
         if (monster.regen > 0) {
             monster.hp = Math.min(monster.maxHp, monster.hp + monster.regen);
             log.push(`💚 ${monster.name} 再生：回复 ${monster.regen} 点生命`);
+        }
+
+        // 随从流血 + debuff
+        const minions = state.minions || [];
+        for (const m of minions) {
+            if (m.bleed > 0) { m.hp -= m.bleed; log.push(`🩸 ${m.name} 流血：失去 ${m.bleed} 点生命`); }
+            this._tickDebuffs(m);
+        }
+        // 清理死亡随从
+        for (let i = state.minions.length - 1; i >= 0; i--) {
+            if (state.minions[i].hp <= 0) { log.push(`💀 随从【${state.minions[i].name}】被击败`); state.minions.splice(i, 1); }
         }
 
         // 减少 debuff 层数
