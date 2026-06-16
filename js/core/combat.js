@@ -401,6 +401,7 @@ const CombatEngine = {
         state._minionAttackAnims = state._minionAttackAnims || [];
         for (let mi = 0; mi < minions.length; mi++) {
             const m = minions[mi];
+            if (m.hp <= 0) continue; // 攻击者已死则跳过
             let dmg = m.damage;
             const immuneM = (hero.equipment || []).some(eq => eq.effect === 'immune');
             if (immuneM) {
@@ -423,7 +424,8 @@ const CombatEngine = {
                 targetIndex = -1;
             }
 
-            let rem = dmg;
+            // 目标已死则跳过
+            if (targetEntity.hp <= 0) continue;
             if (targetEntity.armor > 0) {
                 const blocked = Math.min(targetEntity.armor, rem);
                 targetEntity.armor -= blocked;
@@ -444,6 +446,7 @@ const CombatEngine = {
         const playerMins = state.playerMinions || [];
         for (let pi = 0; pi < playerMins.length; pi++) {
             const pm = playerMins[pi];
+            if (pm.hp <= 0) continue; // 攻击者已死则跳过
             // 检查是否有嘲讽随从
             const tauntMinions = (state.monsterMinions || []).filter(m => m.taunt && m.hp > 0);
             let target, targetType, targetIndex;
@@ -456,6 +459,8 @@ const CombatEngine = {
                 targetType = 'monster';
                 targetIndex = -1;
             }
+            // 目标已死则跳过
+            if (target.hp <= 0) continue;
             let dmg = pm.damage;
             const lifesteal = pm.lifesteal || false;
 
