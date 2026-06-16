@@ -189,18 +189,21 @@ const CombatEngine = {
         }
 
         let baseDamage = effect.value + hero.strength;
+        const strBonus = hero.strength;
         if ((target.vulnerable || 0) > 0) baseDamage = Math.floor(baseDamage * (1 + 0.5 * (target.vulnerable || 0)));
         const lifesteal = effect.lifesteal || false;
+
+        const dmgNote = strBonus > 0 ? `（基础 ${effect.value} + 力量 ${strBonus}）` : '';
 
         let remaining = baseDamage;
         if ((target.armor || 0) > 0) {
             const blocked = Math.min(target.armor || 0, remaining);
             target.armor -= blocked; remaining -= blocked;
-            log.push(`⚔️ ${card.name} 对【${targetName}】造成 ${baseDamage} 点伤害（护甲抵挡 ${blocked}）`);
+            log.push(`⚔️ ${card.name} 对【${targetName}】造成 ${baseDamage} 点伤害${dmgNote}（护甲抵挡 ${blocked}）`);
         }
         if (remaining > 0) {
             target.hp -= remaining;
-            if (!target.armor) log.push(`⚔️ ${card.name} 对【${targetName}】造成 ${baseDamage} 点伤害（剩余 HP: ${Math.max(0, target.hp)}）`);
+            if (!target.armor) log.push(`⚔️ ${card.name} 对【${targetName}】造成 ${baseDamage} 点伤害${dmgNote}（剩余 HP: ${Math.max(0, target.hp)}）`);
         }
 
         if (lifesteal && baseDamage > 0) {
